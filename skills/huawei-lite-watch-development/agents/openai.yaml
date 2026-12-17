@@ -1,0 +1,4 @@
+interface:
+  display_name: "Huawei Lite Wearable / 华为轻智能手表"
+  short_description: "Lite Watch HML, API, memory, sensors / 轻智能开发规范"
+  default_prompt: "Use $huawei-lite-watch-development to develop or review this Lite Wearable project under strict HML, JavaScript, API, memory, sensor, file, audio, and real-device constraints."

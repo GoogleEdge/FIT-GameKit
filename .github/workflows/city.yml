@@ -1,0 +1,37 @@
+name: Pocket City
+on:
+  push:
+    paths: ['games/pocket-city/**','kit/**','scripts/**','skills/**','.github/workflows/city.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  city:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 scripts/art.py
+          cp kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
+          node scripts/check.cjs
+      - uses: ErBWs/setup-ohos@v2
+        with:
+          version: 6.1.1.280
+          cache: true
+      - working-directory: games/pocket-city
+        run: |
+          ohpm install --all
+          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon --accept-license
+      - run: |
+          python3 scripts/clean_config_in_app.py games/pocket-city/build/outputs/default/*.app
+          python3 scripts/pack.py
+          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath games/pocket-city -TargetHeapKB 64 -TargetApi 10 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath games/pocket-city/entry/build/default/intermediates/loader_out_lite/default/js > dist/audit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-city-unsigned
+          path: dist/
+          if-no-files-found: error

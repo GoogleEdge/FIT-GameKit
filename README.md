@@ -5,3 +5,4 @@
 [构建记录](https://github.com/GoogleEdge/FIT-GameKit/actions) · [公开版本](https://github.com/GoogleEdge/FIT-GameKit/releases)
 
 开发中。调试证书和设备绑定安装包请勿提交到公开仓库。
+

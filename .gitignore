@@ -1,0 +1,13 @@
+build/
+.hvigor/
+node_modules/
+oh_modules/
+local.properties
+*.p7b
+*.p12
+*.pem
+*.hap
+*.app
+dist/
+*.png
+**/common/vault.js

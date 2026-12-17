@@ -1,0 +1,183 @@
+var names='草地 林地 平原 河流 海岸 海洋 山地 矿藏 道路 主干路 高速路 桥梁 住宅区 木屋 叠墅 洋房 公寓 云邸 商业区 便利店 餐馆 商街 写字楼 购物城 工业区 作坊 仓库 纺织厂 机械厂 芯片厂 风机 光伏站 燃煤厂 生物电厂 聚光塔 水塔 泵站 净水厂 污水厂 淡化厂 小学 中学 职校 大学 科学院 诊所 急救站 医院 医学院 医疗城 警亭 派出所 警局 巡防署 指挥部 消防点 消防站 消防局 救援站 救援中心 巴士站 电车站 地铁站 火车站 枢纽 花园 球场 公园 植物园 湿地 回收站 转运站 处理厂 再生厂 生态园 商厦 矿业园 体育场 港口 机场 钟楼 展览馆 剧院 博物馆 星塔 拆除 平整'.split(' ')
+var floor=Math.floor,min=Math.min,max=Math.max
+function clamp(n){return max(0,min(100,floor(n)))}
+function group(t){return floor((t-30)/5)}
+function road(t){return t>=8&&t<12}
+function level(t){return (t-12)%6}
+function price(t){return t>=85? [8,45][t-85]:t<12?[12,31,65,90][t-8]:t<30?18:100+(group(t)+1)*28+(t%5+1)*(t%5+1)*44}
+function unlock(s,t){return s.mode!==1||t<30||t>=85||s.rank>=((group(t)>=9?2:0)+t%5)}
+function rand(s){s.r=s.r*16807%2147483647;return s.r%1000}
+function create(o){
+var s={v:2,seed:o.seed,r:o.seed+1,mode:o.mode,land:o.land,d:o.d,goal:o.goal,events:o.events,harm:o.harm,offline:o.offline,name:o.name,day:0,pop:0,cash:[15000,9500,6400,4200][o.d]+o.bonus,loan:0,tax:[8,8,8],budget:[100,100,100,100,100,100,100,100,100],mood:65,rank:0,boom:0,log:[],hist:[],guide:o.guide?1:0,won:false}
+var a=[],i,x,y,u,b
+for(i=0;i<4096;i++){
+x=i%64;y=floor(i/64);u=rand(s);b=u<155?1:u<175?7:u<550?2:0
+var edge=floor(4*Math.sin((y+s.seed)/7))
+if(s.land===1&&Math.abs(x-19-edge)<=1)b=3
+if(s.land===2&&x>43+edge)b=x===44+edge?4:5
+if(s.land===3&&Math.abs(x-32)>9&&u<550)b=6
+if(s.mode===2&&s.goal===3&&(x<22||x>41||y<22||y>41))b=5
+if(Math.abs(x-32)<8&&Math.abs(y-32)<5)b=0
+a.push(b*101)
+}
+if(s.mode===2){
+s.guide=0;s.pop=84
+for(x=26;x<39;x++){i=2048+x;a[i]=8;a[i-64]=16;a[i+64]=x===26?32:x===27?37:x<31?21:s.goal===1?29:26}
+if(s.goal===0){s.loan=4800;s.cash=500}
+}
+return {s:s,a:a}
+}
+function plan(c,t,p,q){
+var a=c.a,s=c.s,x=p%64,y=floor(p/64),X=q%64,Y=floor(q/64),ids=[],cost=0,i,j,k,b,h
+if(!unlock(s,t))return {err:'生涯等级不足'}
+for(i=min(y,Y);i<=max(y,Y);i++)for(j=min(x,X);j<=max(x,X);j++){
+if(road(t)&&i!==y&&j!==X)continue
+k=i*64+j;h=a[k]%100;b=floor(a[k]/100)%10
+if(t===85?h<8:t===86?h>=8||!b:t===11?b!==3&&b!==5||h>=8:h>=8&&!(road(h)&&road(t)&&h!==11)||b===3||b===5||b===6)return {err:'位置无效 '+j+','+i}
+if(t===78&&a[k+1]%100!==5&&a[k-1]%100!==5&&a[k+64]%100!==5&&a[k-64]%100!==5)return {err:'港口需紧邻海洋'}
+ids.push(k);cost+=price(t)+(t===86?b===5?350:b===6?125:0:b===1&&h<8?12:0)
+if(ids.length>128)return {err:'单次最多128格'}
+}
+cost=s.mode===3?0:floor(cost*(8+s.d*2)/10)
+return {ids:ids,cost:cost,t:t,err:cost>s.cash&&s.mode!==3?'余额不足':''}
+}
+function apply(c,p){
+if(p.err)return false
+var s=c.s,a=c.a,old=[],t=p.t
+for(var j=0;j<p.ids.length;j++){var i=p.ids[j],b=floor(a[i]/100)%10;old.push(a[i]%1000);a[i]=t===86?0:b*100+(t===85?b:t)}
+c.undo={old:old,ids:p.ids,cost:p.cost,guide:s.guide};s.cash-=p.cost
+if(s.guide&&s.guide<6&&[0,8,30,35,12,24][s.guide]===t)s.guide++
+c.dirty=true;return true
+}
+function undo(c){
+var u=c.undo;if(!u)return false
+for(var j=0;j<u.ids.length;j++)c.a[u.ids[j]]=u.old[j]
+c.s.cash+=u.cost;c.s.guide=u.guide;c.undo=null;c.dirty=true;return true
+}
+function near(i,k){return k===0?i-64:k===1?i+64:k===2?i%64?i-1:-1:i%64===63?-1:i+1}
+// Each road component supplies only its own frontage. Upper digits are transient.
+function connect(c){
+var a=c.a,i,j,k,q,n=0
+for(i=0;i<4096;i++)a[i]%=1000
+for(i=0;i<4096;i++)if(a[i]<1000&&road(a[i]%100)){
+n+=1000;q=[i];a[i]+=n
+while(q.length){
+j=q.pop()
+for(k=0;k<4;k++){var h=near(j,k);if(a[h]<1000&&a[h]%100>=8){a[h]+=n;if(road(a[h]%100))q.push(h)}}
+}
+}
+c.dirty=false
+}
+function block(i){return floor(i/512)*8+floor(i%64/8)}
+function supply(c,i,k){var n=floor(c.a[i]/1000);return n&&c.net[3*n+k]>=c.net[3*n+2]?100:0}
+function value(c,i,l){
+var b=c.z[block(i)],t=c.a[i]%100
+if(l===1)return b[10]
+if(l===2||l===3)return supply(c,i,l-2)
+if(l===4)return b[11]
+if(l>=5&&l<=8)return b[l-3]
+if(l===9)return clamp(b[0]/5)
+if(l===10)return clamp(b[1]/4)
+if(l===11)return clamp(c.s.mood+12-b[11]/3-b[10]/5)
+return t<8?0:t<12?15:t<18?32:t<24?50:t<30?70:100
+}
+function scan(c){
+if(!c.net||c.dirty)connect(c)
+var s=c.s,a=c.a,z=[],net=[0,0,0],i,j,k,t,g,b,n,l,cap=0,jobs=0,shops=0,ind=0,special=0,fees=[0,0,0,0,0,0,0,0,0,0],bad=-1
+for(i=0;i<64;i++)z.push([0,0,0,0,0,0,0,0,0,0,0,0])
+for(i=0;i<4096;i++){
+t=a[i]%100;b=z[block(i)]
+if(t===1)b[11]--
+if(t<8)continue
+n=floor(a[i]/1000)*3
+while(net.length<=n+2)net.push(0,0,0)
+if(road(t)){b[9]+=[12,36,95,25][t-8]*s.budget[6]/100;fees[6]+=t===8?1:3;continue}
+g=group(t);l=t%5+1
+if(t>=30){k=min(g,9);fees[k]+=floor(price(t)/40*(k===9?1:s.budget[k]/100));if(t===32)b[11]+=30}
+if(!n) {bad=i;continue}
+if(g===0||g===1)net[n+g]+=floor(l*45*s.budget[g]/100)
+else net[n+2]+=t<30?1+level(t)*2:4
+}
+c.net=net;c.z=z
+for(i=0;i<4096;i++){
+t=a[i]%100;if(t<12)continue
+if(!supply(c,i,0)||!supply(c,i,1)){bad=i;continue}
+b=z[block(i)];g=group(t);l=t%5+1
+if(t<30){
+k=level(t);var units=k*(k+3)
+if(t<18){cap+=units;b[0]+=units}
+else {if(t<24)shops+=units;else{ind+=units;b[11]+=k*5}b[1]+=units}
+}else if(g>=9){special+=l*(t===76&&floor(a[i]/100)%10===7?50:16);b[1]+=l*8;jobs+=l*8}
+else if(g>=2){
+var r=3+2*l
+for(j=0;j<64;j++){
+var dist=Math.abs(i%64-(j%8*8+4))+Math.abs(floor(i/64)-(floor(j/8)*8+4))
+if(dist<=r||j===block(i))z[j][g]+=l*70*s.budget[g]/100
+}
+}
+}
+var pollution=0,traffic=0,count=0,cover=[0,0,0,0,0,0,0,0,0],sum=0,upkeep=0
+for(i=0;i<64;i++){
+b=z[i];var load=b[0]+b[1];if(load)count++
+b[10]=clamp(60*load/max(1,b[9]+b[6]));traffic+=b[10]
+b[11]=clamp(b[11]+b[10]/5-b[7]/7-b[8]/8)
+if(load)pollution+=b[11]
+for(j=2;j<=8;j++){b[j]=clamp(b[j]*100/max(1,load));if(load)cover[j]+=b[j]}
+}
+for(j=2;j<=8;j++){cover[j]=floor(cover[j]/max(1,count));sum+=cover[j]}
+for(j=0;j<10;j++)upkeep+=fees[j]
+traffic=floor(traffic/max(1,count));pollution=floor(pollution/max(1,count))
+jobs+=ind+min(shops,10+floor(s.pop*.65))
+var workers=floor(s.pop*.6),filled=min(workers,jobs),unemp=workers?100-clamp(100*filled/workers):0
+var demand=[55+jobs-workers-s.tax[0]*2,35+s.pop*.5-shops-s.tax[1]*2,50+workers-ind-s.tax[2]*2]
+for(i=0;i<3;i++)demand[i]=clamp(demand[i]+s.boom-traffic/6)
+var mood=clamp(86-s.d*5+sum/18-unemp*.33-pollution*.4-traffic*.22-s.tax[0]*1.6+s.boom)
+var ratio=filled/max(1,jobs),inc=[floor(s.pop*s.tax[0]/12),floor(min(shops,10+s.pop*.65)*ratio*s.tax[1]/7),floor(ind*ratio*s.tax[2]/8),floor(special*(.25+ratio)),s.pop<50?12:0]
+var pay=min(s.loan,80),interest=Math.ceil(s.loan*.01),balance=-floor(upkeep*(.8+s.d*.2))-pay-interest
+for(i=0;i<5;i++)balance+=inc[i]
+c.m={bad:bad,cap:cap,jobs:jobs,filled:filled,unemp:unemp,mood:mood,cover:cover,traffic:traffic,poll:pollution,demand:demand,inc:inc,fees:fees,pay:pay,interest:interest,balance:balance,expense:floor(upkeep*(.8+s.d*.2))+pay+interest}
+}
+function event(c){
+var s=c.s,m=c.m
+if(!s.events||rand(s)>=s.events*(24+s.d*9))return
+var e=rand(s)%13
+if(e<7&&!s.harm)e+=6
+if(e===0&&rand(s)<m.cover[5]*9||e===3&&rand(s)>150+m.poll*8||e===7&&m.traffic>65)return
+var msg='火灾 洪水 风暴 疫情 设备故障 衰退 企业停产 企业投资 新居民 旅游热 补助 庆典 繁荣'.split(' ')[e]
+if(e<5){
+var i=rand(s)*4
+for(var j=0;j<4096;j++){i=(i+1)%4096;var t=c.a[i]%100;if(e===4?t>=30&&t<40:t>=12&&t<30)break}
+if(j===4096)return
+if(e===3)s.pop=floor(s.pop*.9)
+else if(e===4){c.a[i]=floor(c.a[i]/100)%10*101;c.dirty=true}
+else c.a[i]-=min(level(t),s.harm)
+s.cash-=s.harm*60;msg+=' '+i%64+','+floor(i/64);s.alert=i
+}else if(e<7)s.boom=-12*s.harm
+else if(e===8)s.pop=min(m.cap,s.pop+24)
+else if(e===12)s.boom=24
+else s.cash+=e*32
+s.log.unshift(s.day+'日 '+msg);if(s.log.length>5)s.log.pop()
+}
+function tick(c){
+var s=c.s,a=c.a
+if(!c.m||c.dirty)scan(c)
+var m=c.m;c.undo=null;s.day++;s.mood=m.mood;s.cash+=m.balance;s.loan-=m.pay
+var prev=s.pop,target=min(m.cap,Math.ceil(m.jobs*1.9)+10)
+if(m.mood<35)target=floor(s.pop*.85)
+s.pop=max(0,min(m.cap,s.pop+max(-15,min(10-2*s.d,target-s.pop))))
+if(s.guide===6&&m.inc[0])s.guide=0
+s.rank=max(s.rank,min(6,floor(Math.sqrt(s.pop/40)),s.mood>=45&&m.balance>=0?6:1))
+for(var i=s.day%3;i<4096;i+=3){
+var t=a[i]%100;if(t<12||t>=30)continue
+var l=level(t),d=m.demand[floor((t-12)/6)],good=supply(c,i,0)&&supply(c,i,1)&&value(c,i,11)>28
+if(good&&d>l*6&&l<5&&rand(s)<300+d*6)a[i]++
+else if(l&&(!good||!d)&&rand(s)<220)a[i]--
+}
+s.boom+=s.boom>0?-1:s.boom<0?1:0
+event(c)
+if(s.mode===2&&s.day>3&&s.pop>=80&&[!s.loan&&s.cash>=1000,m.poll<15,m.traffic<30,s.pop>=600][s.goal])s.won=true
+s.hist.push([s.pop,m.balance+m.expense,m.expense,m.demand[0],m.demand[1],m.demand[2],m.filled,s.mood,m.cover[2],s.pop-prev])
+if(s.hist.length>16)s.hist.shift()
+scan(c)
+}
+export default {create:create,plan:plan,apply:apply,undo:undo,scan:scan,tick:tick,names:names,price:price,value:value,unlock:unlock}
