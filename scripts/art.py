@@ -65,3 +65,24 @@ for t in range(101):
   else:rect('f9f3db',14,36-h,9,2)
  if t==17:im.resize((96,96),Image.Resampling.LANCZOS).save(root/'resources/base/media/icon.png')
  im.resize((48,48),Image.Resampling.LANCZOS).save(out/(str(t)+'.png'),optimize=True)
+# Animation variants and a separate night palette, no runtime pixel transforms.
+for t in [3,5,12,18,24]+list(range(85,101)):
+ im=Image.open(out/f'{t}.png').convert('RGB')
+ d=ImageDraw.Draw(im)
+ if t>=85:
+  d.rounded_rectangle((19,20,29,25),2,fill='#f6bd53')
+  d.rectangle((21,21,23,24),fill='#363f5d')
+ elif t<8:
+  for i in range(3):d.line((3+i*12,12+i*9,12+i*12,12+i*9),fill='#afedec',width=2)
+ else:
+  d.line((16,36,16,10,36,10,36,21),fill='#ffcc52',width=3)
+ im.save(out/f'{t+100}.png',optimize=True)
+for t in range(101):
+ im=Image.open(out/f'{t}.png').convert('RGB')
+ im=im.point([int(v*f) for f in (.43,.52,.73) for v in range(256)])
+ d=ImageDraw.Draw(im)
+ if 12<t<85 and t not in (18,24) and not 65<=t<70:
+  for x in (10,15,25):d.rectangle((x,32,x+2,34),fill='#ffdf84')
+ if t>=85:d.ellipse((12,12,15,15),fill='#f8dc98')
+ im.save(out/f'{t+200}.png',optimize=True)
+print('Max visible tiles 108, decoded RGBA estimate',108*48*48*4)

@@ -1,0 +1,43 @@
+name: Private device signing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    environment: fit4-device
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 scripts/art.py
+          cp kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
+          npm ci --ignore-scripts --prefix tools/sign
+      - uses: ErBWs/setup-ohos@v2
+        with:
+          version: 6.1.1.280
+      - working-directory: games/pocket-city
+        run: |
+          ohpm install --all
+          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon --accept-license
+      - run: |
+          python3 scripts/clean_config_in_app.py games/pocket-city/build/outputs/default/*.app
+          python3 scripts/pack.py
+      - env:
+          PC_KEY_PEM: ${{ secrets.PC_KEY_PEM }}
+          PC_PROFILE: ${{ secrets.PC_PROFILE }}
+        run: |
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/pc.p7b"' EXIT
+          printf '%s' "$PC_PROFILE" | base64 -d > "$RUNNER_TEMP/pc.p7b"
+          node tools/sign/sign.mjs dist/PocketCity-unsigned.app "$RUNNER_TEMP/pc.p7b" PocketCity.hap
+          unzip -t PocketCity.hap
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-fit4
+          path: PocketCity.hap
+          retention-days: 1
