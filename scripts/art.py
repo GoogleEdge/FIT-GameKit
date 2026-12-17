@@ -4,6 +4,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]/'games/pocket-city/entry/src/main'
 out=root/'js/MainAbility/common/t'
 out.mkdir(exist_ok=True)
+(root/"resources/base/media").mkdir(parents=True,exist_ok=True)
 def color(h,f=1):
  return tuple(min(255,int(x*f)) for x in ImageColor.getrgb('#'+h))
 def poly(h,*v):
