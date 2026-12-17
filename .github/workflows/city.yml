@@ -51,4 +51,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r .app.version.name games/pocket-city/entry/src/main/config.json)
-          gh release create "city-$version-dev.$GITHUB_RUN_NUMBER" dist/* --target "$GITHUB_SHA" --prerelease --title "方寸都市 $version · 未签名预览 #$GITHUB_RUN_NUMBER" --notes-file games/pocket-city/CHANGELOG.md
+          zip -j PocketCity-unsigned.zip dist/*
+          gh release create "city-$version-dev.$GITHUB_RUN_NUMBER" PocketCity-unsigned.zip --target "$GITHUB_SHA" --prerelease --title "方寸都市 $version · 未签名预览 #$GITHUB_RUN_NUMBER" --notes-file games/pocket-city/CHANGELOG.md

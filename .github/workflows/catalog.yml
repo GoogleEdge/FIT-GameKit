@@ -1,0 +1,21 @@
+name: Game catalog
+on:
+  push:
+    branches: [main]
+    paths: ['games/*/entry/src/main/config.json','games/*/entry/src/main/resources/base/element/string.json']
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 scripts/readme.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add README.md
+          if ! git diff --cached --quiet; then
+            git commit -m '更新游戏目录'
+            git push
+          fi
