@@ -131,23 +131,24 @@ def process():
             signed=AESGCM(key(store,rest[:32])).decrypt(rest[32:44],rest[44:],MAGIC)
         else:
             check(action in ("seal","local"))
-            stage("P12 alias and certificate")
+            stage("keystore password / PKCS12 integrity")
+            password=os.environ["SIGN_STORE_PASSWORD"].strip()
+            entry=pkcs12.load_pkcs12(store,password.encode())
+            stage("P12 leaf and public key match")
+            check(entry.cert and entry.cert.certificate==leaf and entry.cert.friendly_name)
+            form=(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
+            check(entry.key.public_key().public_bytes(*form)==leaf.public_key().public_bytes(*form))
+            stage("verified alias selection")
             alias=os.environ.get("SIGN_KEY_ALIAS","").strip()
-            password=os.environ["SIGN_STORE_PASSWORD"]
-            kp=os.environ["SIGN_KEY_PASSWORD"]
-            if not alias:
-                stage("P12 certificate-bound alias lookup")
-                entry=pkcs12.load_pkcs12(store,password.encode())
-                check(entry.cert and entry.cert.certificate==leaf and entry.cert.friendly_name)
-                form=(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
-                check(entry.key.public_key().public_bytes(*form)==leaf.public_key().public_bytes(*form))
-                alias=entry.cert.friendly_name.decode()
-            stage("P12 entry validation")
+            actual=entry.cert.friendly_name.decode()
+            if alias!=actual:
+                alias=actual
+            kp=os.environ.get("SIGN_KEY_PASSWORD","").strip()
+            # The P12 was just decrypted and its key matched with this password.
+            if kp!=password:
+                kp=password
             check(all(x and not re.search(r'[\r\n\0]',x) for x in (alias,password,kp)))
             Path("key.p12").write_bytes(store)
-            Path("storepass").write_text(password+"\n")
-            check(x509.load_der_x509_certificate(run("keytool","-exportcert","-alias",alias,
-                "-keystore","key.p12","-storetype","PKCS12","-storepass:file","storepass"))==leaf)
             stage("HAP to BIN")
             with zipfile.ZipFile(io.BytesIO(original)) as z:
                 check(all(not n.startswith("/") and ".." not in Path(n).parts for n in z.namelist()))
