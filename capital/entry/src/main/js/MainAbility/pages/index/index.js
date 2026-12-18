@@ -1,4 +1,4 @@
-import vault from '../../common/vault.js'
+var vault,analytics
 var E
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
 var hiddenAt=0
@@ -83,48 +83,6 @@ function schedule(ui){
 function play(ui,n,offline){
  stop();job=offline;remain=n;running=n?2:1;root(ui,'home');schedule(ui)
 }
-function research(i){
- var a=w.a[i],c=w.c[i%3],k=E.kind(i),e=a.e,p=a.p
- add(countries[i%3],types[k])
- if(!k){
- add('营收 / 股',num(e*7));add('每股利润',num(e));add('市盈率',num(p/e));add('市净率',num(p/(e*8)))
- add('季分红 / 股',num(e*.05));add('负债 / 股',num(e*3));add('预期利润',num(e*(1+c.exp/100)))
- add('同行市盈率',num(w.a[(i+3)%18].p/w.a[(i+3)%18].e))
- }else if(k===1){add('供应量 · 万',num(a.anchor));add('市值 · 万',num(a.anchor*p));add('开发指数',num(e*10))}
- else if(k===2){add('对手币',countries[(i+1)%3]);add('利差',pct(c.rate-w.c[(i+1)%3].rate))}
- else if(k===3){add('产量',num(e*20));add('需求',num(e*20+c.g));add('库存',num(a.anchor*3))}
- else if(k===4){add('面值 / 到期',100+' '+day(a.end));add('票息',pct(e));add('信用',c.g>0?'AA':'B');add('当期收益',pct(e*100/p))}
- else{add('净值',num(a.f));add('等份持仓',i-32+'/'+(i-26)+'/'+(i-20));add('管理费','0.6%');add('成立收益',pct(100*(p/a.anchor-1)))}
- add('模型估值',num(a.f));add('分析师',p<a.f*.85?'低估':p>a.f*1.15?'高估':'中性')
- add('GDP 增长',pct(c.g));add('通胀',pct(c.inf));add('基准利率',pct(c.rate));add('失业率',pct(c.job))
-}
-function plot(ui){
- var data=page==='nav'?w.nav:w.h,lo=1e12,hi=-1e12,v=[],bars=[],n=data.length,vol=page!=='nav'&&style===2
- for(var i=Math.max(0,n-16*span);i<n;i+=span){
- var start=0,end=0,h=-1e12,l=1e12,total=0
- for(var j=i;j<Math.min(n,i+span);j++){
- end=page==='nav'?data[j]:data[j][1];if(j===i)start=end
- l=Math.min(l,end);h=Math.max(h,end);if(page!=='nav')total+=data[j][2]
- }
- if(vol){start=l=0;end=h=total}
- if(!style||page==='nav'){start=v.length?v[v.length-1][1]:end;h=Math.max(start,end);l=Math.min(start,end)}
- lo=Math.min(lo,l);hi=Math.max(hi,h);v.push([start,end,l,h])
- }
- var scale=90/Math.max(.001,hi-lo)
- for(i=0;i<v.length;i++){
- var z=v[i]
- if(!style||page==='nav'){
- for(var l=0;l<4;l++){
- var y=z[0]+(z[1]-z[0])*l/4,y2=y+(z[1]-z[0])/4
- bars.push({gap:Math.floor((hi-Math.max(y,y2))*scale)+2,top:0,body:Math.max(2,Math.ceil(Math.abs(y2-y)*scale)+1),tail:0,color:color(z[1]-z[0])})
- }
- continue
- }
- bars.push({gap:Math.floor((hi-z[3])*scale)+2,top:Math.floor((z[3]-Math.max(z[0],z[1]))*scale),body:Math.max(1,Math.floor(Math.abs(z[1]-z[0])*scale)),tail:Math.floor((Math.min(z[0],z[1])-z[2])*scale),color:color(z[1]-z[0])})
- }
- ui.line=!style||page==='nav';ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
- ui.styleName=page==='nav'?'日净值':['折线','K 线','成交量'][style];ui.interval=span+(page==='nav'?' 日':' 时段')
-}
 function menu0(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='slots'){
@@ -167,7 +125,7 @@ function menu1(ui,title,hint){
  add('委托交易','买 / 空','ticket');link('价格与量','chart',w.h.length+' 样本');link('基本面','research',types[E.kind(s)])
  add('自选',w.fav.indexOf(s)<0?'加入':'移除','fav');add('创建策略','+','bot')
  add('时段涨幅',pct(a.m*100));add('剩余流动性',a.left);add('交易时段',E.kind(s)===1?'全天':E.kind(s)===2?'工作日':E.kind(s)===3?'每日三档':s%3===0?'00 / 06':s%3===1?'18 / 00':'12 / 18')
- }else if(page==='research'){title='研究终端';hint=E.name(w,s);research(s)}
+ }else if(page==='research'){title='研究终端';hint=E.name(w,s);analytics.research(s,w,E,add,countries,types)}
  else if(page==='trade'){
  title=o.close?'平仓委托':'委托交易';hint=E.name(w,o.i)+'    '+num(E.quote(w,o))
  link('预览订单','preview');set('订单',orders[o.type],'type')
@@ -308,7 +266,7 @@ function draw(ui){
  ui.left=offset?'上一页':w&&page==='home'?'推进':'首页'
  ui.middle=page==='home'?'时间':page==='slots'?'指南':'返回'
  ui.right=offset+size<items.length?'下一页':offset?'第一页':w?'主页':'指南'
- if(ui.chart)plot(ui)
+ if(ui.chart)analytics.plot(ui,w,page,style,span,color)
 }
 function adjust(k){
  if(k==='custom')custom=1-custom
@@ -336,7 +294,10 @@ function adjust(k){
  }
  else if(k==='trigger'||k==='limit'){var px=E.quote(w,o);o[k]=o[k]>=px*1.1?px*.9:o[k]+px*.01}
  else if(k==='trail')o.trail=o.trail%10+1
- else if(k==='amount')amount=amount>=10000?10:amount*10
+ else adjustAccount(k)
+}
+function adjustAccount(k){
+ if(k==='amount')amount=amount>=10000?10:amount*10
  else if(k==='from')from=(from+1)%5
  else if(k==='to')to=(to+1)%5
  else if(k==='strategy')b.type=(b.type+1)%9
@@ -412,7 +373,7 @@ function action(ui,x){
 }
 export default {
  data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:18,left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
- onInit:function(){var a=typeof getApp==="function"?getApp():$app;E=(a.data||a).market;readSlots(this)},
+ onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();readSlots(this)},
  onShow:function(){
  hidden=false
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}

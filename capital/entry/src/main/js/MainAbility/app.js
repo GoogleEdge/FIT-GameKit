@@ -1,6 +1,10 @@
-import engine from './common/engine.js'
+import charts from './common/analytics.js'
+import market from './common/engine.js'
+import storageKit from './common/vault.js'
 export default {
- data:{market:engine},
  onCreate:function(){},
- onDestroy:function(){}
+ onDestroy:function(){},
+ analytics:function(){return charts},
+ engine:function(){return market},
+ saves:function(){return storageKit}
 }

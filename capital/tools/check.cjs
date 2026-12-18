@@ -36,7 +36,7 @@ for(let t=0;t<8;t++){
  z.type=t;z.trigger=t===3?999:0;z.limit=999;z.ext=0
  E.submit(u,z);assert.equal(u.pos.length,1)
 }
-let ui=moduleAt('pages/index/index',{getApp:()=>({data:{market:E}}),vault,setTimeout,clearTimeout})
+let ui=moduleAt('pages/index/index',{$app:moduleAt("app",{market:E,storageKit:vault,charts:moduleAt("common/analytics")}),setTimeout,clearTimeout})
 Object.assign(ui,ui.data)
 ui.onInit();ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
 ui.choose(0);ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
