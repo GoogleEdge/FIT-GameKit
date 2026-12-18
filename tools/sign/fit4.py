@@ -2,6 +2,7 @@
 import base64, hashlib, io, json, os, re, secrets, struct, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 from cryptography import x509
+from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -21,6 +22,9 @@ def stage(name):
     phase = name
 
 def run(*cmd):
+    java=os.environ.get("JAVA_HOME_21_X64",os.environ.get("JAVA_HOME",""))
+    if cmd[0] in ("java","keytool") and java:
+        cmd=(str(Path(java)/"bin"/cmd[0]),)+cmd[1:]
     result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=90,
                             env={"PATH":"/usr/bin:/bin","HOME":os.getcwd(),"LANG":"C.UTF-8"})
     check(result.returncode == 0)
@@ -128,9 +132,17 @@ def process():
         else:
             check(action in ("seal","local"))
             stage("P12 alias and certificate")
-            alias=os.environ["SIGN_KEY_ALIAS"]
+            alias=os.environ.get("SIGN_KEY_ALIAS","").strip()
             password=os.environ["SIGN_STORE_PASSWORD"]
             kp=os.environ["SIGN_KEY_PASSWORD"]
+            if not alias:
+                stage("P12 certificate-bound alias lookup")
+                entry=pkcs12.load_pkcs12(store,password.encode())
+                check(entry.cert and entry.cert.certificate==leaf and entry.cert.friendly_name)
+                form=(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
+                check(entry.key.public_key().public_bytes(*form)==leaf.public_key().public_bytes(*form))
+                alias=entry.cert.friendly_name.decode()
+            stage("P12 entry validation")
             check(all(x and not re.search(r'[\r\n\0]',x) for x in (alias,password,kp)))
             Path("key.p12").write_bytes(store)
             Path("storepass").write_text(password+"\n")
