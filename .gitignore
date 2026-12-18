@@ -13,3 +13,4 @@ dist/
 **/common/vault.js
 **/common/grid.js
 out/
+!games/pocket-city/entry/src/main/js/MainAbility/common/ui/pc*.png

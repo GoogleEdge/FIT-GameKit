@@ -1,5 +1,5 @@
-import sim from '../../common/city.js';
-import vault from '../../common/vault.js';
+import device from '@system.device';
+var sim, vault;
 var pending,
   pulse,
   hidden,
@@ -58,6 +58,231 @@ var guide = [
   '右上角开时间，等待税收',
 ];
 var palette = ['#28526d', '#2fa77e', '#b0cd63', '#e7aa45', '#ed614d'];
+// Logical coordinates are shared by both FIT display sizes.
+var scale = 1,
+  panel = '',
+  recentSlot = 0,
+  available,
+  current,
+  startQuality = 1;
+var sections = [
+  [8, 9, 10, 11, 60, 61, 62, 63, 64],
+  [12, 18, 24],
+  [30, 31, 35, 36, 32, 33, 34, 37, 38, 39],
+  [],
+  [],
+  [],
+  [],
+];
+function range(a, b) {
+  var out = [];
+  for (var i = a; i <= b; i++) out.push(i);
+  return out;
+}
+sections[3] = range(40, 59);
+sections[4] = range(65, 74);
+sections[5] = range(75, 79);
+sections[6] = range(80, 84);
+function px(x) {
+  return Math.round(x * scale);
+}
+function paint(v) {
+  var pics = [],
+    labels = [],
+    i,
+    j,
+    x,
+    y,
+    s = c && c.s,
+    white = '#f2f8ff',
+    mint = '#65ebcc',
+    gold = '#ffce82';
+  function box(x, y, w, h, a) {
+    return {
+      x: px(x),
+      y: Math.round((y * v.h) / 396),
+      w: px(w),
+      h: Math.round((h * v.h) / 396),
+      a: a || 'none',
+    };
+  }
+  function pic(id, x, y, w, h, a) {
+    var b = box(x, y, w, h, a);
+    b.src = '/common/' + (typeof id === 'string' ? id : 'ui/pc' + id) + '.png';
+    pics.push(b);
+  }
+  function text(t, x, y, w, h, a, f, color) {
+    var b = box(x, y, w, h, a);
+    var offset = Math.max(0, floor((h - (f || 18) * 1.35) / 2));
+    b.y += px(offset);
+    b.h -= px(offset);
+    b.t = '' + t;
+    b.f = px(f || 18);
+    b.c = color || white;
+    labels.push(b);
+  }
+  function row(t, y, a, x, w) {
+    x = x || 10;
+    w = w || 316;
+    pic(w < 150 ? 2 : 8, x, y, w, 48, a);
+    text(t, x, y, w, 48, a, t.length > 16 ? 15 : 18);
+  }
+  function head(title, sub) {
+    pic(259, 14, 12, 50, 50, 'back');
+    pic(261, 272, 12, 50, 50, 'exit');
+    text(title, 65, sub ? 6 : 11, 206, sub ? 36 : 49, 'back', title.length > 9 ? 16 : 22);
+    if (sub) text(sub, 65, 40, 206, 24, 'back', 14, mint);
+  }
+  function pair(n, a, b) {
+    pic(n, 9, 76, 155, 126, a);
+    pic(n + 1, 172, 76, 155, 126, b);
+  }
+  function footer(n, a, b, d) {
+    pic(n, 9, 211, 318, 53, a);
+    pic(n + 1, 9, 272, 318, 53, b);
+    pic(n + 2, 9, 333, 318, 53, d);
+  }
+  function pages(total) {
+    if (total > 1) {
+      row('上一页', 334, 'prev', 10, 104);
+      text(page + 1 + ' / ' + total, 115, 334, 106, 52, 'back', 17, mint);
+      row('下一页', 334, 'next', 222, 104);
+    } else row('返回', 334, 'back');
+  }
+  if (view === 'welcome') {
+    pic(254, 0, 0, 336, 115);
+    pic(255, 9, 111, 155, 123, 'continue');
+    pic(256, 172, 111, 155, 123, 'new');
+    pic(257, 9, 243, 318, 67, 'cities');
+    pic(258, 9, 319, 318, 66, 'prefs');
+    text(current < 0 ? '无存档' : slots[current], 191, 244, 93, 64, 'cities', 14, mint);
+  } else if (view === 'map') {
+    pic(1, 9, 8, 204, 44, 'stats');
+    text(v.title, 9, 8, 204, 44, 'stats', v.title.length > 15 ? 15 : 17, gold);
+    pic(2, 219, 8, 108, 44, 'speed');
+    text(v.badge, 219, 8, 108, 44, 'speed', 16, mint);
+    if (panel === 'tools') {
+      pic(65, 7, 100, 322, 219, 'close');
+      pic(66, 21, 109, 294, 27, 'close');
+      for (i = 0; i < 6; i++) pic(67 + i, 17 + (i % 3) * 103, 145 + floor(i / 3) * 85, 96, 77, 't' + i);
+    } else text(v.hint, 5, 307, 326, 30, 'info', v.hint.length > 18 ? 14 : 16, gold);
+    for (i = 0; i < 3; i++) pic((tool < 0 ? 3 : 9) + i, 10 + i * 108, 338, 100, 50, 'b' + i);
+  } else if (view === 'main') {
+    head('市政大厅', s.name + ' · 第' + s.day + '天');
+    pair(268, 'm1', 'm5');
+    footer(270, 'm2', 'm6', 'admin');
+    text((c.m.balance > 0 ? '+' : '') + c.m.balance, 14, 83, 68, 26, 'm1', 14, gold);
+    text(s.pop + '人', 176, 83, 72, 26, 'm5', 14, mint);
+  } else if (view === 'admin') {
+    head('城市管理', s.name + ' · Lv' + s.rank);
+    pair(274, 'm7', 'main');
+    pic(276, 9, 211, 318, 78, 'prefs');
+    pic(277, 9, 298, 318, 78, 'exit');
+  } else if (view === 'more') {
+    head('更多', '城市工具');
+    pair(262, 't0', 't1');
+    footer(264, 'm4', 'maptools', 'prefs');
+  } else if (view === 'build') {
+    head('建设中心');
+    for (i = 0; i < 9; i++) pic(20 + i, 10 + (i % 3) * 107, 70 + floor(i / 3) * 106, 101, 99, 'g' + i);
+  } else if (view === 'catalog') {
+    head(v.title, '长按收藏或移除');
+    for (i = 0; i < 4; i++) {
+      j = list[page * 4 + i];
+      if (!j) break;
+      x = 10 + (i % 2) * 161;
+      y = 69 + floor(i / 2) * 131;
+      var a = 'c' + j;
+      pic(29, x, y, 154, 124, a);
+      pic('t/' + j, x + 48, y + 7, 58, 58, a);
+      text(sim.names[j], x, y + 66, 154, 27, a, 18);
+      text(
+        (s.fav && s.fav.indexOf(j) >= 0 ? '★ ' : '') +
+          (sim.unlock(s, j) ? '¥ ' + sim.price(j) : '未解锁'),
+        x,
+        y + 93,
+        154,
+        24,
+        a,
+        15,
+        gold,
+      );
+    }
+    if (!list.length)
+      text(cat === 8 ? '长按建筑卡片加入收藏' : '还没有建设记录', 16, 155, 304, 60, 'back');
+    pages(Math.ceil(list.length / 4));
+  } else if (view === 'setup') {
+    head(v.title);
+    for (i = 0; i < v.rows.length; i++) {
+      j = page * 5 + i;
+      y = 67 + i * 53;
+      var action = 'r' + i;
+      pic(8, 10, y, 316, 48, action);
+      pic('setup/s' + j, 25, y + 10, 28, 28, action);
+      var name = ['开始建设','模式','地貌','难度','剧本','种子','随机种子','额外资金','事件频率','灾害强度','离线发展','教程'][j];
+      var value = v.rows[i].slice(name.length + (j >= 1 && j <= 5 ? 3 : 1));
+      text(name, 61, y, name.length * 19 + 2, 48, action, 19);
+      if (value) text(value, 157, y, 154, 48, action, value.length > 8 ? 14 : 16, j === 7 ? gold : mint);
+      else text('›', 271, y, 44, 48, action, 24, mint);
+    }
+    pages(3);
+  } else {
+    head(v.title);
+    for (i = 0; i < v.rows.length; i++) row(v.rows[i], 67 + i * 53, 'r' + i);
+    pages(Math.ceil(list.length / 5));
+  }
+  v.pics = pics;
+  v.labels = labels;
+}
+function welcome(v) {
+  current = available = -1;
+  for (var i = 2; i >= 0; i--) {
+    if (slots[i].charAt(0) === '＋') available = i;
+    else if (slots[i] !== '读取失败' && (current !== recentSlot || current < 0)) current = i;
+  }
+  menu(v, 'welcome', '方寸都市', []);
+}
+function settings(v) {
+  menu(
+    v,
+    'prefs',
+    '游戏设置',
+    c
+      ? [
+          '画质 · ' + ['省电', '均衡', '高'][quality],
+          '离线发展 · ' + toggle(c.s.offline),
+          '跳过教程',
+          '返回市中心',
+          '保存并返回主页',
+        ]
+      : ['新城画质 · ' + ['省电', '均衡', '高'][startQuality], '新建城市', '我的城市'],
+  );
+}
+function chooseMain(v, i) {
+  view = 'main';
+  page = 0;
+  v.choose(i);
+}
+function nudge(v, i) {
+  if (i === 4) {
+    draw(v);
+    return;
+  }
+  var n = selected >= 0 ? selected : cy * 64 + cx,
+    x = n % 64,
+    y = floor(n / 64);
+  x = max(0, min(63, x + [-1, 1, 0, 0][i]));
+  y = max(0, min(63, y + [0, 0, -1, 1][i]));
+  cx = x;
+  cy = y;
+  selected = y * 64 + x;
+  if (tool < 30 || tool >= 85) {
+    if (anchor < 0) anchor = selected;
+  }
+  proposal = sim.plan(c, tool, anchor < 0 ? selected : anchor, selected);
+  draw(v, proposal.err || sim.names[tool] + ' · 花费 ' + proposal.cost);
+}
+
 function coord(i) {
   return (i % 64) + ',' + floor(i / 64);
 }
@@ -121,8 +346,11 @@ function draw(v, msg) {
     a = [],
     s = c.s,
     night = quality && s.day % 8 >= 5;
-  v.gridWidth = mini ? 248 : 336;
-  v.size = mini ? 31 : [56, 42, 28][z];
+  v.size = Math.floor((mini ? 31 : [56, 42, 28][z]) * scale);
+  v.gridWidth = v.size * r[0];
+  v.gh = v.size * r[1];
+  v.gx = floor((v.w - v.gridWidth) / 2);
+  v.gy = px(55);
   v.inner = v.size - (anchor >= 0 || selected >= 0 ? 4 : 0);
   for (var j = 0; j < r[0] * r[1]; j++) {
     var i = index(j, r),
@@ -181,19 +409,20 @@ function draw(v, msg) {
         : layer
           ? layers[layer] + ' · 蓝低 红高'
           : guide[s.guide] || s.log[0] || s.name + ' · ' + cx + ',' + cy);
-  v.left = proposal && !proposal.err ? '确认' : '建设';
-  v.middle = tool >= 0 ? '取消' : mini ? '街区' : '缩放';
-  v.right = '市政';
+  panel = '';
+  paint(v);
 }
 function menu(v, id, title, items, pg) {
+  panel = '';
   view = id;
   list = items;
   page = pg || 0;
   v.map = false;
   v.tiles = [];
   v.title = title;
-  v.badge = page + 1 + ' / ' + Math.ceil(items.length / 5);
+  v.badge = '';
   v.rows = items.slice(page * 5, page * 5 + 5);
+  paint(v);
 }
 function lobby(v) {
   busy = true;
@@ -201,7 +430,7 @@ function lobby(v) {
   function read(i) {
     if (i === 3) {
       busy = false;
-      menu(v, 'slots', '方寸都市', slots);
+      welcome(v);
       return;
     }
     vault.head(i, function (p) {
@@ -233,29 +462,8 @@ function setup(v, p) {
     p,
   );
 }
-function main(v, p) {
-  var s = c.s;
-  menu(
-    v,
-    'main',
-    s.name + ' · Lv' + s.rank,
-    [
-      '返回城市',
-      '财政与贷款',
-      '市政顾问',
-      '数据图层',
-      '全城定位',
-      '统计与趋势',
-      '事件与目标',
-      '存档管理',
-      '画质 · ' + ['省电', '均衡', '高'][quality],
-      '离线发展 ' + toggle(s.offline),
-      '回到市中心',
-      '跳过教程',
-      '返回选城',
-    ],
-    p,
-  );
+function main(v) {
+  menu(v, 'main', '市政大厅', []);
 }
 function finance(v, p) {
   var s = c.s,
@@ -270,7 +478,7 @@ function finance(v, p) {
   for (var i = 0; i < 3; i++) a.push(['住宅', '商业', '工业'][i] + '税 ' + s.tax[i] + '% 收' + m.inc[i]);
   a.push('特许收入 ' + m.inc[3], '补助 ' + m.inc[4]);
   for (i = 0; i < 9; i++) a.push(groups[i + 2] + ' ' + s.budget[i] + '% 费' + m.fees[i]);
-  a.push('产业地标费 '+m.fees[9],'上日净额 '+(s.lastNet||0),'灾害修复 '+(s.damage||0));
+  a.push('产业地标费 ' + m.fees[9], '上日净额 ' + (s.lastNet || 0), '灾害修复 ' + (s.damage || 0));
   menu(v, 'finance', '财政 · ' + s.cash, a, p);
 }
 function advice(v) {
@@ -295,7 +503,7 @@ function advice(v) {
   }
   if (m.bad >= 0) {
     var net = floor(sim.get(c.a, m.bad) / 1000) * 3;
-    var power = sim.value(c, m.bad, 2) <100;
+    var power = sim.value(c, m.bad, 2) < 100;
     targets.push([m.bad, power ? 2 : 3]);
     a.push(coord(m.bad) + (net ? (power ? ' 缺电·补电站' : ' 缺水·增水塔') : ' 断路·接主网'));
   }
@@ -349,7 +557,11 @@ function storeCity(v, id, cb) {
     if (!alive) return;
     if (!ok) {
       v.hint = '保存失败 · 请检查空间';
-      v.title = '保存失败';
+      if (v.map) paint(v);
+      else {
+        v.title = '保存失败';
+        paint(v);
+      }
       return;
     }
     if (cb) cb();
@@ -385,6 +597,7 @@ function loadCity(v) {
       menu(v, 'broken', '存档读取失败', ['重新读取', '返回选城']);
       return;
     }
+    recentSlot = slot;
     init(city);
     var n = c.s.offline ? max(0, min(12, floor((Date.now() - city.stamp) / 60000))) : 0;
     settle(v, n, c.recovered ? '已恢复备份' : '', n > 0 || c.recovered);
@@ -398,7 +611,7 @@ function settle(v, n, msg, save) {
   pump(v);
 }
 function pump(v) {
-  if (!alive || !active || !pending||pending.writing) return;
+  if (!alive || !active || !pending || pending.writing) return;
   var job = pending;
   if (!c.net || c.dirty) {
     if (!sim.step(c, 1024)) {
@@ -429,7 +642,7 @@ function loop(v) {
     now = Date.now();
   timer = setTimeout(function () {
     if (!active || !alive) return;
-    if (c && !busy && view === 'map' && tool < 0 && !mini && rate) {
+    if (!panel && c && !busy && view === 'map' && tool < 0 && !mini && rate) {
       if (Date.now() - now > wait + 250) slow = true;
       else if (phase % 5 === 0) slow = false;
       phase++;
@@ -444,6 +657,13 @@ function loop(v) {
 }
 export default {
   data: {
+    w: 336,
+    h: 396,
+    gh: 252,
+    gx: 0,
+    gy: 55,
+    pics: [],
+    labels: [],
     title: '方寸都市',
     badge: '',
     map: false,
@@ -453,17 +673,140 @@ export default {
     size: 42,
     gridWidth: 336,
     inner: 41,
-    left: '建设',
-    middle: '缩放',
-    right: '市政',
+  },
+  hold: function (a) {
+    if (busy || view !== 'catalog' || a.charAt(0) !== 'c') return;
+    var t = Number(a.slice(1)),
+      f = c.s.fav || (c.s.fav = []),
+      k = f.indexOf(t);
+    if (k < 0) f.unshift(t);
+    else f.splice(k, 1);
+    if (cat === 8) {
+      list = f;
+      page = min(page, max(0, Math.ceil(f.length / 4) - 1));
+    }
+    skip = Date.now() + 400;
+    this.title = k < 0 ? '已收藏' : '已移除';
+    paint(this);
+  },
+  press: function (a) {
+    if (busy || Date.now() < skip || !a || a === 'none') return;
+    var v = this,
+      i = Number(a.slice(1)),
+      k = a.charAt(0),
+      s = c && c.s;
+    if (a === 'back' || a === 'close') return v.back();
+    if (a === 'prev' || a === 'next') {
+      var n = view === 'catalog' ? 4 : 5;
+      page = (page + Math.ceil(list.length / n) + (a === 'next' ? 1 : -1)) % Math.ceil(list.length / n);
+      v.rows = list.slice(page * n, page * n + n);
+      return paint(v);
+    }
+    if (a === 'continue' || a === 'new' || a === 'cities') {
+      var id = a === 'continue' ? current : a === 'new' ? available : -1;
+      menu(v, 'slots', a === 'new' && id < 0 ? '无空位 · 选择存档' : '我的城市', slots);
+      if (id >= 0) v.choose(id);
+      return;
+    }
+    if (a === 'exit') return c ? chooseMain(v, 12) : welcome(v);
+    if (a === 'main') return main(v);
+    if (a === 'stats') {
+      cancel();
+      return stats(v);
+    }
+    if (a === 'prefs') return settings(v);
+    if (a === 'admin') return menu(v, 'admin', '城市管理', []);
+    if (a === 'maptools')
+      return menu(v, 'maptools', '地图工具', ['缩放', '数据图层', '全城定位', '市中心']);
+    if (a === 'speed') return v.speed();
+    if (a === 'info') return v.info();
+    if (k === 'm') return chooseMain(v, i);
+    if (k === 'r') return v.choose(i);
+    if (k === 'g') {
+      cat = i;
+      menu(
+        v,
+        'catalog',
+        [
+          '道路交通',
+          '区域规划',
+          '水电能源',
+          '公共服务',
+          '环境绿化',
+          '特殊产业',
+          '城市地标',
+          '最近使用',
+          '我的收藏',
+        ][i],
+        sections[i] || (i === 7 ? s.recent : s.fav) || [],
+      );
+      return;
+    }
+    if (k === 'c') {
+      if (!sim.unlock(s, i)) {
+        v.title = '提升人口与盈余';
+        paint(v);
+        return;
+      }
+      tool = i;
+      return draw(v);
+    }
+    if (k === 'b') {
+      if (tool >= 0) {
+        if (i === 1) return v.zoom();
+        if (i === 2) return menu(v, 'adjust', '微调选址', ['向左', '向右', '向上', '向下', '返回地图']);
+        if (!proposal || proposal.err) return draw(v, proposal ? proposal.err : '请先点选地块或终点');
+        return v.build();
+      }
+      if (i === 0) return v.build();
+      if (i === 2) return v.home();
+      panel = panel ? '' : 'tools';
+      return paint(v);
+    }
+    if (k === 't') {
+      panel = '';
+      if (i === 5) return menu(v, 'more', '更多', []);
+      if (i === 4) {
+        mini = false;
+        return chooseMain(v, 3);
+      }
+      if (i === 3) return v.zoom();
+      cancel();
+      layer = 0;
+      if (i === 0) {
+        var ok = sim.undo(c);
+        return settle(v, 0, ok ? '已撤销' : '仅限当日上次建设', false);
+      }
+      tool = i + 84;
+      draw(v);
+    }
   },
   onInit: function () {
+    sim = $app.engine();
+    vault = $app.saves();
+    view = '';
     pending = null;
     hidden = 0;
     alive = true;
     active = false;
     c = null;
     busy = false;
+    var v = this;
+    scale = 1;
+    panel = '';
+    skip = 0;
+    device.getInfo({
+      success: function (d) {
+        if (d.windowWidth === 408 && d.windowHeight === 480) {
+          scale = 408 / 336;
+          v.w = 408;
+          v.h = 480;
+          if (view === 'map' && c) draw(v);
+          else if (view && alive) paint(v);
+        }
+      },
+      fail: function () {},
+    });
     lobby(this);
   },
   onShow: function () {
@@ -485,13 +828,16 @@ export default {
     clearTimeout(pulse);
     if (c && !busy) storeCity(this, slot);
     else if (c && pending && !pending.total) {
-      var job=pending,v=this
-      if(!job.writing){
-       job.writing=true
-       vault.save(slot,c,function(ok){
-         if(job!==pending)return
-         job.save=!ok;job.writing=false;pump(v)
-       })
+      var job = pending,
+        v = this;
+      if (!job.writing) {
+        job.writing = true;
+        vault.save(slot, c, function (ok) {
+          if (job !== pending) return;
+          job.save = !ok;
+          job.writing = false;
+          pump(v);
+        });
       }
     }
   },
@@ -509,7 +855,7 @@ export default {
     drag = [e.globalX, e.globalY];
   },
   end: function (e) {
-    if (!drag || busy || mini) return;
+    if (!drag || busy || mini || panel) return;
     var dx = drag[0] - e.globalX,
       dy = drag[1] - e.globalY;
     drag = null;
@@ -536,6 +882,11 @@ export default {
   },
   tap: function (j) {
     if (busy || Date.now() < skip) return;
+    if (panel) {
+      panel = '';
+      paint(this);
+      return;
+    }
     var i = index(Number(j)),
       t = sim.get(c.a, i) % 100;
     if (mini) {
@@ -592,6 +943,13 @@ export default {
   build: function () {
     if (busy) return;
     if (proposal && !proposal.err) {
+      if (tool < 85) {
+        var r = c.s.recent || (c.s.recent = []),
+          i = r.indexOf(tool);
+        if (i >= 0) r.splice(i, 1);
+        r.unshift(tool);
+        if (r.length > 8) r.pop();
+      }
       sim.apply(c, proposal);
       cancel();
       settle(this, 0, '', false);
@@ -599,29 +957,33 @@ export default {
     }
     cancel();
     layer = 0;
-    menu(this, 'build', '建设目录', groups);
-  },
-  prev: function () {
-    if (!busy)
-      menu(
-        this,
-        view,
-        this.title,
-        list,
-        (page + Math.ceil(list.length / 5) - 1) % Math.ceil(list.length / 5),
-      );
-  },
-  next: function () {
-    if (!busy) menu(this, view, this.title, list, (page + 1) % Math.ceil(list.length / 5));
+    menu(this, 'build', '建设中心', []);
   },
   back: function () {
     if (busy) return;
+    if (view === 'map') {
+      panel = '';
+      paint(this);
+      return;
+    }
+    if (view === 'more') {
+      draw(this);
+      panel = 'tools';
+      paint(this);
+      return;
+    }
+    if (view === 'adjust' || view === 'maptools') {
+      draw(this);
+      return;
+    }
+    if (view === 'admin') return main(this);
+    if (view === 'prefs' && c) return menu(this, 'admin', '城市管理', []);
     if (!c) {
       if (view === 'seed') setup(this, 1);
       else lobby(this);
       return;
     }
-    if (view === 'catalog') menu(this, 'build', '建设目录', groups, floor(cat / 5));
+    if (view === 'catalog') this.build();
     else if (view === 'graph') stats(this, 1);
     else if (view === 'rename' || view === 'delete' || view === 'copy') slotMenu(this);
     else if (view === 'main' || view === 'build' || view === 'info') draw(this);
@@ -634,6 +996,22 @@ export default {
       s = c ? c.s : null,
       a = [],
       k;
+    if (view === 'prefs') {
+      if (!c) {
+        if (i) return v.press(i === 1 ? 'new' : 'cities');
+        startQuality = (startQuality + 1) % 3;
+      } else {
+        if (i >= 2) return chooseMain(v, [8, 9, 11, 10, 12][i]);
+        if (i === 0) quality = s.quality = (quality + 1) % 3;
+        else s.offline = !s.offline;
+      }
+      return settings(v);
+    }
+    if (view === 'maptools') {
+      if (!i) return v.zoom();
+      return chooseMain(v, [0, 3, 4, 10][i]);
+    }
+    if (view === 'adjust') return nudge(v, i);
     if (view === 'slots') {
       if (slots[i] === '读取失败') {
         lobby(v);
@@ -672,7 +1050,9 @@ export default {
     }
     if (view === 'setup') {
       if (!i) {
+        recentSlot = slot;
         init(sim.create(opt));
+        quality = c.s.quality = startQuality;
         settle(v, 0, '', true);
         return;
       }
@@ -714,14 +1094,6 @@ export default {
           ].concat(s.log),
         );
       if (i === 7) slotMenu(v);
-      if (i === 8) {
-        quality = s.quality = (quality + 1) % 3;
-        main(v, page);
-      }
-      if (i === 9) {
-        s.offline = !s.offline;
-        main(v, page);
-      }
       if (i === 10) {
         cx = cy = 32;
         draw(v);
@@ -764,7 +1136,10 @@ export default {
           if (ok) {
             c = null;
             lobby(v);
-          } else v.title = '删除失败';
+          } else {
+            v.title = '删除失败';
+            paint(v);
+          }
         });
       }
       return;
@@ -778,7 +1153,10 @@ export default {
         return;
       }
       if (!draft) {
-        v.title = '请先输入名称';
+        {
+          v.title = '请先输入名称';
+          paint(v);
+        }
         return;
       }
       s.name = draft;
@@ -792,7 +1170,10 @@ export default {
       vault.head(i, function (p) {
         busy = false;
         if (p !== '') {
-          v.title = '非空或读取失败';
+          {
+            v.title = '非空或读取失败';
+            paint(v);
+          }
           return;
         }
         var old = c.bank;
@@ -828,7 +1209,10 @@ export default {
     }
     if (view === 'stats' && i >= 5 && i < 5 + metrics.length) {
       if (s.hist.length) graph(v, i - 5);
-      else v.title = '先运行一天';
+      else {
+        v.title = '先运行一天';
+        paint(v);
+      }
       return;
     }
     if (view === 'layer') {
@@ -853,34 +1237,6 @@ export default {
       layer = targets[i][1];
       draw(v);
       return;
-    }
-    if (view === 'build') {
-      cat = i;
-      if (i === 15) {
-        var ok = sim.undo(c);
-        settle(v, 0, ok ? '已撤销' : '仅限当日上次建设', false);
-        return;
-      }
-      if (i >= 13) {
-        tool = i + 72;
-        draw(v);
-        return;
-      }
-      for (k = 0; k < (i === 0 ? 4 : i === 1 ? 3 : 5); k++) {
-        var t = i === 0 ? 8 + k : i === 1 ? 12 + k * 6 : 30 + (i - 2) * 5 + k;
-        a.push(sim.names[t] + ' · ' + (sim.unlock(s, t) ? sim.price(t) : '未解锁'));
-      }
-      menu(v, 'catalog', groups[i] + ' · 基价', a);
-      return;
-    }
-    if (view === 'catalog') {
-      k = cat === 0 ? 8 + i : cat === 1 ? 12 + i * 6 : 30 + (cat - 2) * 5 + i;
-      if (!sim.unlock(s, k)) {
-        v.title = '提升人口与盈余';
-        return;
-      }
-      tool = k;
-      draw(v);
     }
   },
 };

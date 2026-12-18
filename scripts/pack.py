@@ -25,6 +25,14 @@ with zipfile.ZipFile(target) as z:
  js=z.read('assets/js/MainAbility/pages/index/index.js')
  print('compiled page',len(js))
  assert len(js)<49152
+ ui=[x for x in z.namelist() if x.startswith('assets/js/MainAbility/common/ui/') and x.endswith('.png')]
+ assert len(ui)==50
+ for x in ui:
+  with Image.open(io.BytesIO(z.read(x))) as img:
+   assert img.width<=336 and img.height<=396
+   img.verify()
+ assert all(len(z.read(x))<49152 for x in z.namelist() if x.endswith('.js'))
+ print('verified',len(ui),'UI assets, version',cfg['app']['version'])
 
  assert 'pack.info' not in z.namelist()
  assert cfg['app']['apiVersion']['compatible'] == 40000010
@@ -37,3 +45,7 @@ with zipfile.ZipFile(target) as z:
   assert im.size==(48,48)
   im.verify()
  assert len(z.read(icon+'.bin'))==48*48*4+8
+ for i in range(12):
+  with Image.open(io.BytesIO(z.read(f'assets/js/MainAbility/common/setup/s{i}.png'))) as im:
+   assert im.size==(32,32)
+   im.verify()

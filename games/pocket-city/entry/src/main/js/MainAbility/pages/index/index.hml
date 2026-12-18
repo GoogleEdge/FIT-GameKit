@@ -1,18 +1,11 @@
 <div class="screen">
- <div class="bar"><text class="title" @click="home">{{title}}</text><text class="badge" @click="speed">{{badge}}</text></div>
- <div if="{{map}}" class="panel">
-  <div class="grid" style="width: {{gridWidth}}px;" @touchstart="start" @touchend="end">
+ <stack style="width: {{w}}px; height: {{h}}px;">
+  <div if="{{map}}" class="grid" style="width: {{gridWidth}}px; height: {{gh}}px; margin-left: {{gx}}px; margin-top: {{gy}}px;" @touchstart="start" @touchend="end">
    <div class="tile" for="{{(i,b) in tiles}}" style="width: {{size}}px; height: {{size}}px; background-color: {{b.color}};" @click="tap(i)">
     <image if="{{b.pic}}" src="{{b.pic}}" style="width: {{inner}}px; height: {{inner}}px;"></image>
    </div>
   </div>
-  <text class="hint" @click="info">{{hint}}</text>
-  <div class="bar"><text class="key" @click="build">{{left}}</text><text class="key" @click="zoom">{{middle}}</text><text class="key" @click="home">{{right}}</text></div>
- </div>
- <div if="{{!map}}" class="panel">
-  <div class="rows">
-   <text class="row" for="{{(j,r) in rows}}" @click="choose(j)">{{r}}</text>
-  </div>
-  <div class="bar"><text class="key" @click="prev">上一页</text><text class="key" @click="back">返回</text><text class="key" @click="next">下一页</text></div>
- </div>
+  <image for="{{(j,p) in pics}}" src="{{p.src}}" style="width: {{p.w}}px; height: {{p.h}}px; margin-left: {{p.x}}px; margin-top: {{p.y}}px;" @click="press(p.a)" @longpress="hold(p.a)"></image>
+  <text for="{{(k,r) in labels}}" class="label" style="width: {{r.w}}px; height: {{r.h}}px; margin-left: {{r.x}}px; margin-top: {{r.y}}px; font-size: {{r.f}}px; color: {{r.c}};" @click="press(r.a)" @longpress="hold(r.a)">{{r.t}}</text>
+ </stack>
 </div>

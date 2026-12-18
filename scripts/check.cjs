@@ -163,13 +163,21 @@ function flush(){
  }
  assert.fail('sliced work did not finish')
 }
-const page=read(root+'pages/index/index.js',{sim:g,vault,Date:{now:()=>now},
+const page=read(root+'pages/index/index.js',{$app:{engine:()=>g,saves:()=>vault},device:{getInfo:function(){}},Date:{now:()=>now},
  setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},
  clearTimeout:id=>timers.delete(id)})
 Object.assign(page,page.data)
-page.onInit();page.onShow();page.choose(0);page.choose(0);flush()
+page.onInit();page.onShow();page.press('new');page.choose(0);flush()
 assert(page.map)
-page.home();page.next();page.choose(4);page.back()
+page.press('b0');page.press('g2');page.hold('c30');now+=500
+page.back();page.press('g8')
+assert(page.labels.some(l=>l.t==='风机'))
+page.back();page.back()
+page.press('b0');page.press('g0');page.press('c8')
+page.tap(24);page.tap(31);assert.match(page.hint,/花费 96/)
+page.press('b0');flush();assert.match(page.title,/9404/)
+page.press('b1');page.press('t0');flush();assert.match(page.title,/9500/)
+page.home();page.press('admin');page.press('prefs');page.choose(1);page.back();page.back();page.back()
 page.onHide()
 assert.equal(timers.size,0)
 now+=86400000
@@ -177,14 +185,14 @@ page.onShow();flush()
 assert(page.badge.startsWith('D12 '))
 page.onHide();page.onShow();flush()
 assert(page.badge.startsWith('D12 '))
-page.home();page.next();page.choose(2);page.choose(1)
+page.home();page.press('admin');page.press('m7');page.choose(1)
 page.choose(3);page.choose(4);page.choose(0)
 assert.equal(db['pc.slot.0'].substring(1),'揭东')
 page.choose(2);page.choose(1)
 assert.equal(db['pc.slot.1'].substring(1),'揭东')
-page.home();page.next();page.choose(2);page.choose(3);page.choose(1)
+page.home();page.press('admin');page.press('m7');page.choose(3);page.choose(1)
 assert(!db['pc.slot.0']&&db['pc.slot.1'])
-page.choose(1);flush()
+page.press('cities');page.choose(1);flush()
 assert(page.map)
 page.onHide();page.onDestroy()
 assert.equal(timers.size,0)
