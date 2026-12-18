@@ -9,7 +9,7 @@ var style=0,span=1,msg='',sim=null,cursor=0,job=0,backlog=0
 var modes=['自由交易','金融生涯','金融挑战','金融沙盒'],levels=['入门','标准','专业','极限'],scenes=['金融危机','高通胀','去杠杆','资产泡沫','财富积累','稳健投资','自定义']
 var types=['股票','代币','外汇','商品','债券','ETF'],banks=['现金','现货','保证金','衍生品','银行'],countries=['岚洲 LUM','北湾 NAR','赤原 SOL']
 var orders=['市价','限价','止损','止盈','止损限价','移动止损','OCO','条件 ≥'],contracts=['现货','期货','看涨期权','看跌期权']
-var bots=['定投','网格','再平衡','趋势','价值','事件','控险','价差回归','自定义']
+var bots=['定投','网格','再平衡','趋势','价值','事件','控险','期现套利','自定义']
 var events=['央行加息','财政刺激','信贷危机','贸易摩擦','技术突破','企业停牌','自然灾害','资产泡沫','黑天鹅']
 function num(x){return String(Math.round(x*100)/100)}
 function pct(x){return num(x)+'%'}
@@ -140,6 +140,10 @@ function menu1(ui,title,hint){
  title='订单预览';x=E.risk(w,o);hint=o.close?'平仓 · 可能分批':'杠杆或做空有强平风险'
  add(E.name(w,o.i),orders[o.type]);add((o.short?'卖出':'买入')+o.q,contracts[o.k]);add('预计成交价',num(x.price));add('费用 / 首批',num(x.fee));add('确认委托',o.close?'平仓':num(x.cost),'send')
  add('本批数量',x.n);add('杠杆',o.l+'x');add('余量','持续挂单')
+ if(o.k)add('到期日',day(o.end))
+ if(o.k>1)add('行权价',num(o.strike))
+ if(o.type===1||o.type===4||o.type===6)add('委托限价',num(o.limit))
+ if(o.type>1)add(o.type===5?'回撤':'触发价',o.type===5?pct(o.trail):num(o.trigger))
  }
  else return menu2(ui,title,hint)
 
@@ -204,7 +208,8 @@ function menu3(ui,title,hint){
  title=E.name(w,b.i);hint='已实现 '+num(b.gain)+' · 只用历史样本'
  if(selected<0)set('策略',bots[b.type],'strategy')
  else add(bots[b.type],b.active?'暂停':'恢复','toggle')
- set('仓位上限',b.cap,'cap');set('阈值',pct(b.threshold),'threshold')
+ set('仓位上限',b.cap,'cap');set('阈值',pct(b.type===7?b.threshold/10:b.threshold),'threshold')
+ if(b.type===7)add('双腿','现货+期货')
  if(b.type===8){set('时段涨幅',b.op?'< 阈值':'> 阈值','op');set('组合',b.logic?'或':'且','logic');set('估值',b.second?'高估':'低估','second');set('执行',b.act?'平仓':'买入','act')}
  add('历史回测',w.h.length+' 样本','test')
  if(selected<0)add('启用策略','确认','enable')
@@ -346,7 +351,7 @@ function action(ui,x){
  if(a==='select'){if(w.sel!==n){w.sel=n;w.h=[];E.bar(w)}return go(ui,'detail')}
  if(a==='fav'){i=w.fav.indexOf(w.sel);if(i<0)w.fav.push(w.sel);else w.fav.splice(i,1)}
  if(a==='ticket'||a==='close'){o=a==='ticket'?E.ticket(w,w.sel):E.exit(w,w.pos[n]);return go(ui,'trade')}
- if(a==='send'){msg=E.submit(w,o);return root(ui,'home')}
+ if(a==='send'){msg=E.submit(w,o);if(msg.indexOf('拒单')===0)return prevPage(ui);return root(ui,'home')}
  if(a==='cancel'){w.orders.splice(n,1);msg='已撤销'}
  if(a==='move')msg=E.transfer(w,from,to,amount)?'转账成功':'余额不足或账户相同'
  if(a==='loan')msg=E.loan(w,n?amount:-amount,n===2)?'债务已更新':'超出额度或余额不足'
@@ -355,8 +360,11 @@ function action(ui,x){
  selected=a==='bot'?-1:n;b=selected<0?E.bot(w,w.sel,0):w.bots[n];return go(ui,'bot')
  }
  if(a==='enable'){w.bots.push(b);msg='策略已启用';return root(ui,'home')}
+ if(a==='toggle'||a==='remove'){
  if(a==='toggle')b.active=1-b.active
- if(a==='remove'){w.bots.splice(selected,1);return prevPage(ui)}
+ if(!b.active||a==='remove')for(i=w.orders.length-1;i>=0;i--)if(w.orders[i].bot===b.id)w.orders.splice(i,1)
+ }
+ if(a==='remove'){for(i=0;i<w.pos.length;i++)if(w.pos[i].bot===b.id)w.pos[i].bot=0;w.bots.splice(selected,1);return prevPage(ui)}
  if(a==='test'){
  if(w.sel!==b.i||w.h.length<2)msg='先选该资产并积累行情'
  else{locked=true;sim=E.replay(w,b);cursor=0;return test(ui)}
@@ -370,7 +378,7 @@ function action(ui,x){
  if(a==='copy'){locked=true;return vault.head(n,function(s){locked=false;if(s==='')save(ui,n,false);else{msg='目标非空或不可用';draw(ui)}})}
  if(a==='reset')return go(ui,'new')
  if(a==='rebuild'){w.cash=[w.start*.1,w.start*.1,0,0,0];w.debt=w.start*.1;w.bankrupt=0;w.pledge=0;w.bots=[];return root(ui,'home')}
- if(a==='catch')return play(ui,Math.min(120,backlog),1)
+ if(a==='catch'&&backlog)return play(ui,Math.min(120,backlog),1)
  if(a==='skip'){backlog=0;return root(ui,'home')}
  draw(ui)
 }

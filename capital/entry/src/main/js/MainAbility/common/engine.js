@@ -144,7 +144,10 @@ function fill(w,o){
  if(p)o.q=min(o.q,abs(p.q))
  var z=risk(w,o),b=account(o),n=z.n
  if((o.type===1||o.type===4||o.type===6&&o.armed===2)&&(o.short?-1:1)*(z.price-o.limit)>0)return 0
- if(p)close(w,p,n,z.price,z.fee,'平仓')
+ if(p){
+ if(o.bot&&!p.bot)p.bot=o.bot
+ close(w,p,n,z.price,z.fee,'平仓')
+ }
  else{
  if(w.pos.length>=16||z.cost+z.fee>w.cash[b]||o.l>w.lev||w.mode===1&&b>1&&(w.trades<4||credit(w)<55||balance(w)<w.start*.9))return -1
  w.cash[b]-=z.cost+z.fee;record(w,o,-z.fee)
@@ -200,7 +203,7 @@ function change(w,i,n){
  for(j=0;j<w.bots.length;j++)if(w.bots[j].i===i)w.bots[j].ref/=factor
  }
  }else{
- a.p=n===2?a.p*1.12:n===3?a.p*.08:n===4?100:a.f
+ a.p=n===2?a.p*1.12:n===3?a.p*.08:n===4?100:n===6?a.p:a.f
  for(j=w.pos.length-1;j>=0;j--){p=w.pos[j];if(p.i===i)close(w,p,abs(p.q),quote(w,p),0,'兑付')}
  for(j=w.orders.length-1;j>=0;j--)if(w.orders[j].i===i)w.orders.splice(j,1)
  for(j=w.bots.length-1;j>=0;j--)if(w.bots[j].i===i)w.bots.splice(j,1)
@@ -211,11 +214,37 @@ function change(w,i,n){
  if(n>=2){var ix=w.fav.indexOf(i);if(ix>=0)w.fav.splice(ix,1)}
 }
 function bot(w,i,type){return {id:++w.uid,i:i,type:type,ref:w.a[i].p,active:1,last:-28,gain:0,cap:10,threshold:2,op:0,logic:0,act:0,second:0}}
+// Paired carry: reserve both legs before submitting. Both use normal prices and fees.
+function carry(w,b,p){
+ var i=b.i,a=w.a[i],j,z
+ if(p){
+ var legs=0,expiry=0
+ for(j=0;j<w.pos.length;j++)if(w.pos[j].bot===b.id){
+ legs++;if(w.pos[j].k)expiry=w.pos[j].end
+ }
+ if(legs<2||expiry-w.t<=1){
+ for(j=w.pos.length-1;j>=0;j--){z=w.pos[j];if(z.bot===b.id)submit(w,exit(w,z))}
+ }
+ return
+ }
+ if(a.left<2||w.pos.length>14||w.orders.length>=12||b.cap<2||w.mode===1&&(w.trades<4||credit(w)<55||balance(w)<w.start*.9))return
+ var spot=ticket(w,i),future=ticket(w,i)
+ spot.bot=future.bot=b.id;future.short=1;future.k=1;future.end=w.t+60
+ var buy=risk(w,spot),sell=risk(w,future)
+ if((sell.price-buy.price-buy.fee-sell.fee)/a.p*100<b.threshold/10||buy.cost+buy.fee>w.cash[1]||sell.cost+sell.fee>w.cash[3])return
+ submit(w,future)
+ submit(w,spot)
+}
 function run(w,b){
  if(!b.active||!open(w,b.i))return
  var a=w.a[b.i],q=0,p=null,j,t=b.type,v=100*(a.p/b.ref-1),m=a.m*100,f=100*(a.f/a.p-1),x=b.threshold
  for(j=0;j<w.orders.length;j++)if(w.orders[j].bot===b.id)return
  for(j=0;j<w.pos.length;j++)if(w.pos[j].bot===b.id){p=w.pos[j];q+=abs(p.q)}
+ if(t===7){carry(w,b,p);return}
+ if((t===8&&b.act||t===6)&&!p)for(j=0;j<w.pos.length;j++){
+ var holding=w.pos[j]
+ if(holding.i===b.i&&!holding.bot&&!holding.k&&holding.q>0){p=holding;break}
+ }
  var yes=b.op?m<x:m>x,other=b.second?f<0:f>0
  var action=0
  if(t===0)action=w.t%28<4&&w.t-b.last>=28?1:0
@@ -224,8 +253,7 @@ function run(w,b){
  if(t===3)action=m>x?1:m<0?-1:0
  if(t===4)action=f>15?1:f<0?-1:0
  if(t===5)action=w.news.length&&w.news[w.news.length-1][0]===w.t?(w.c[b.i%3].shock>0?1:-1):0
- if(t===6)action=w.dd>x?-1:!p?1:0
- if(t===7)action=f>x?1:f<=0?-1:0
+ if(t===6)action=w.dd>x?-1:0
  if(t===8&&(b.logic?yes||other:yes&&other))action=b.act?-1:1
  if(action===1&&q<b.cap||action===-1&&p){
  var o=action===1?ticket(w,b.i):exit(w,p);o.bot=b.id
@@ -263,7 +291,7 @@ function settleRisk(w){
  var value=balance(w)
  w.peak=max(w.peak,value);w.dd=max(w.dd,100*(1-value/w.peak))
  if(w.t%4===0)push(w.nav,value,64)
- w.badge=(w.trades?1:0)+(value>=w.start*1.1?2:0)+(w.t>=360?4:0)
+ w.badge=w.badge|(w.trades?1:0)|(value>=w.start*1.1?2:0)|(w.t>=360?4:0)
  if(w.mode===2&&!w.won&&value>=w.start*w.target/100&&(w.scene!==5||w.dd<10)&&(w.scene!==2||w.debt<=0)){w.won=1;w.notice='挑战达成';w.alarm=1}
 }
 function replay(w,b){
