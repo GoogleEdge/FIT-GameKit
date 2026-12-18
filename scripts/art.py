@@ -129,7 +129,7 @@ for t in range(101):
  if t==84:
   poly('e1ecee',10,42,22,15,25,15,36,42,29,42,24,26,18,42)
   rect('ececd7',22,1,2,19);box(14,21,16,7,'527995','f19a53')
- if t==17:im.resize((96,96),Image.Resampling.LANCZOS).save(root/'resources/base/media/icon.png')
+ if t==17:im.resize((48,48),Image.Resampling.LANCZOS).save(root/'resources/base/media/icon.png')
  im.resize((48,48),Image.Resampling.LANCZOS).save(out/(str(t)+'.png'),optimize=True)
 # Animation variants and a separate night palette, no runtime pixel transforms.
 for t in [3,5,12,18,24]+list(range(85,101)):

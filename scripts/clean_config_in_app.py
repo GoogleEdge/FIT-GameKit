@@ -64,6 +64,11 @@ def rewrite_zip(src_bytes: bytes, config_fixer) -> "tuple[bytes, list[str]]":
     with zipfile.ZipFile(io.BytesIO(src_bytes), "r") as zin, \
             zipfile.ZipFile(out, "w") as zout:
         for info in zin.infolist():
+            # The Lite FA BIN input has config.json at its root. Keep the
+            # distribution manifest at APP level only, as in LegacyGenLiteSource.
+            if info.filename == "pack.info":
+                stats.append("omit inner pack.info")
+                continue
             data = zin.read(info.filename)
             if info.filename == "config.json" or info.filename.endswith("/config.json"):
                 try:

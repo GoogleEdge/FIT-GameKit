@@ -25,3 +25,15 @@ with zipfile.ZipFile(target) as z:
  js=z.read('assets/js/MainAbility/pages/index/index.js')
  print('compiled page',len(js))
  assert len(js)<49152
+
+ assert 'pack.info' not in z.namelist()
+ assert cfg['app']['apiVersion']['compatible'] == 40000010
+ assert cfg['app']['apiVersion']['target'] == 40000010
+ assert cfg['deviceConfig'] == {}
+ assert cfg['module']['package']==cfg['app']['bundleName']
+ assert len(cfg['module']['abilities'][0]['label'])<=22
+ icon='assets/entry/resources/base/media/icon.png'
+ with Image.open(io.BytesIO(z.read(icon))) as im:
+  assert im.size==(48,48)
+  im.verify()
+ assert len(z.read(icon+'.bin'))==48*48*4+8
