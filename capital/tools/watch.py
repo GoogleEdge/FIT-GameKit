@@ -7,6 +7,7 @@ sim,lib=map(Path,sys.argv[1:3])
 def test(browser,width,height):
     p=browser.new_page()
     errors=[]
+    p.on('console',lambda m: print(m.text[:240]) if m.type=='error' else None)
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.route('https://**/*',lambda r:r.fulfill(path=str(lib)) if 'jszip' in r.request.url else r.fulfill(body='',content_type='application/javascript'))
     p.goto((sim/'index.html').absolute().as_uri())
@@ -20,15 +21,12 @@ def test(browser,width,height):
     w=p.locator('#watch-content')
     def expect(value):
         p.wait_for_function("s=>document.querySelector('#watch-content').shadowRoot.textContent.includes(s)",arg=value,timeout=8000)
-    def click(x,y):
-        r=w.bounding_box()
-        p.mouse.click(r['x']+x+(width-336)/2,r['y']+y+(height-396)/2)
-        p.wait_for_timeout(170)
-    def row(i):click(110,75+i*60)
-    def nextpage():click(280,374)
     def snap(tag):
         w.screenshot(path=f'out/{width}-{tag}.png')
         assert not errors,errors
+    p.wait_for_timeout(1300)
+    print(w.evaluate('(el)=>el.shadowRoot.textContent.slice(-330)'))
+    snap('boot')
     expect('新建')
     def tap(label):
         w.get_by_text(label,exact=True).first.click(timeout=4000)
@@ -38,6 +36,13 @@ def test(browser,width,height):
     tap('开始游戏')
     expect('金融市场')
     snap('home')
+    top=w.get_by_text('Capital',exact=True).first.bounding_box()
+    bottom=w.get_by_text('时间',exact=True).first.bounding_box()
+    area=w.bounding_box()
+    assert int(area['width'])==width and int(area['height'])==height
+    print('edge check',area,top,bottom)
+    assert top['y']-area['y']<height*.06
+    assert .9*height<bottom['y']+bottom['height']-area['y']<=height+1
     tap('金融市场')
     expect('市场分类')
     snap('market')
@@ -51,6 +56,17 @@ def test(browser,width,height):
     tap('持仓明细')
     expect('EQ10-')
     snap('position')
+    tap('主页')
+    tap('下一页')
+    tap('存档管理')
+    tap('保存并退出')
+    expect('世界 01')
+    tap('世界 01')
+    expect('金融市场')
+    tap('我的组合')
+    tap('持仓明细')
+    expect('EQ10-')
+    snap('restored')
     p.close()
     print('PASS hmlwsim',width,height)
 with sync_playwright() as pw:

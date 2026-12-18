@@ -1,6 +1,7 @@
 var E
 import vault from '../../common/vault.js'
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
+var hiddenAt=0
 var slots=['...','...','...'],id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
 var filter=0,fav=false,screen=0,o,b,selected,from=0,to=1,amount=100,theme=0,dense=0,reverse=0,perf=1,speed=1,auto=1,landing=0
 var custom=0,rules={vol:100,crisis:10,fee:8,lev:3}
@@ -37,7 +38,7 @@ function save(ui,dest,leave){
  locked=true
  var old=w.slot,bank=w.bank
  w.stamp=Date.now()-backlog*60000
- w.pref=[theme,dense,reverse,perf,speed,auto,landing]
+ w.pref=[theme,dense,reverse,perf,speed,auto,landing,filter,screen]
  vault.save(dest,w,function(ok){
  locked=false
  if(dest!==id){w.slot=old;w.bank=bank}
@@ -52,7 +53,7 @@ function load(ui){
  if(!x){msg='存档损坏';go(ui,'reset');return}
  w=x;lastSave=w.t
  var p=w.pref||[0,0,0,1,1,1,0]
- theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6]
+ theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7]||0;screen=p[8]||0
  backlog=w.offline?Math.max(0,Math.floor((Date.now()-w.stamp)/60000)):0
  root(ui,'home')
  if(backlog)go(ui,'catchup')
@@ -112,10 +113,17 @@ function plot(ui){
  var scale=90/Math.max(.001,hi-lo)
  for(i=0;i<v.length;i++){
  var z=v[i]
+ if(!style||page==='nav'){
+ for(var l=0;l<4;l++){
+ var y=z[0]+(z[1]-z[0])*l/4,y2=y+(z[1]-z[0])/4
+ bars.push({gap:Math.floor((hi-Math.max(y,y2))*scale)+2,top:0,body:Math.max(2,Math.ceil(Math.abs(y2-y)*scale)+1),tail:0,color:color(z[1]-z[0])})
+ }
+ continue
+ }
  bars.push({gap:Math.floor((hi-z[3])*scale)+2,top:Math.floor((z[3]-Math.max(z[0],z[1]))*scale),body:Math.max(1,Math.floor(Math.abs(z[1]-z[0])*scale)),tail:Math.floor((Math.min(z[0],z[1])-z[2])*scale),color:color(z[1]-z[0])})
  }
- ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
- ui.styleName=page==='nav'?'日净值':['变动','K 线','成交量'][style];ui.interval=span+(page==='nav'?' 日':' 时段')
+ ui.line=!style||page==='nav';ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
+ ui.styleName=page==='nav'?'日净值':['折线','K 线','成交量'][style];ui.interval=span+(page==='nav'?' 日':' 时段')
 }
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
@@ -156,11 +164,12 @@ function draw(ui){
  a=w.a[s];title=E.name(w,s);hint=num(a.p)+'   '+pct(a.m*100)+'   '+(E.open(w,s)?'交易中':'休市')
  add('委托交易','买 / 空','ticket');link('价格与量','chart',w.h.length+' 样本');link('基本面','research',types[E.kind(s)])
  add('自选',w.fav.indexOf(s)<0?'加入':'移除','fav');add('创建策略','+','bot')
- add('剩余流动性',a.left);add('交易时段',E.kind(s)===1?'全天':E.kind(s)===2?'工作日':E.kind(s)===3?'每日三档':s%3===0?'00 / 06':s%3===1?'18 / 00':'12 / 18')
+ add('时段涨幅',pct(a.m*100));add('剩余流动性',a.left);add('交易时段',E.kind(s)===1?'全天':E.kind(s)===2?'工作日':E.kind(s)===3?'每日三档':s%3===0?'00 / 06':s%3===1?'18 / 00':'12 / 18')
  }else if(page==='research'){title='研究终端';hint=E.name(w,s);research(s)}
  else if(page==='trade'){
  title=o.close?'平仓委托':'委托交易';hint=E.name(w,o.i)+'    '+num(E.quote(w,o))
  link('预览订单','preview');set('订单',orders[o.type],'type')
+ if(o.close){add('合约',contracts[o.k]);add('数量',o.q);add('方向',o.short?'卖出':'回补')}
  if(!o.close){set('方向',o.short?'做空':'做多','short');set('数量',o.q,'q');set('品种',contracts[o.k],'k')
  if(o.k){set('到期',day(o.end),'end');if(o.k>1)set('行权价',num(o.strike),'strike')}
  set('杠杆',o.l+'x','l');set('保证金',o.iso?'逐仓':'全仓','iso')}
@@ -330,12 +339,13 @@ function action(ui,x){
  if(a==='slot'){id=n;if(slots[n-1]==='新建')return go(ui,'new');return load(ui)}
  if(a==='set')adjust(n)
  if(a==='start'){
+ filter=0;screen=0
  var rec=w?w.records:[]
  if(w){rec.push([w.seed,w.peak,w.mode]);if(rec.length>8)rec.shift()}
  w=E.world(seed,mode,diff,money,scene);if(custom){w.vol=rules.vol;w.crisis=rules.crisis;w.lev=rules.lev;w.fee=rules.fee}w.target=target;w.records=rec;backlog=0;lastSave=0
  root(ui,'home');return save(ui,id,false)
  }
- if(a==='market'){fav=n;filter=0;screen=0;return go(ui,'market')}
+ if(a==='market'){fav=n;return go(ui,'market')}
  if(a==='select'){if(w.sel!==n){w.sel=n;w.h=[];E.bar(w)}return go(ui,'detail')}
  if(a==='fav'){i=w.fav.indexOf(w.sel);if(i<0)w.fav.push(w.sel);else w.fav.splice(i,1)}
  if(a==='ticket'||a==='close'){o=a==='ticket'?E.ticket(w,w.sel):E.exit(w,w.pos[n]);return go(ui,'trade')}
@@ -368,10 +378,14 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:18,left:'',middle:'',right:'',chart:false,interval:'',styleName:''},
+ data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:18,left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
  onInit:function(){var a=typeof getApp==="function"?getApp():$app;E=(a.data||a).market;readSlots(this)},
- onShow:function(){hidden=false;if(!locked)draw(this)},
- onHide:function(){hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
+ onShow:function(){
+ hidden=false
+ if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
+ hiddenAt=0;if(!locked)draw(this)
+ },
+ onHide:function(){hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){hidden=true;stop();sim=null},
  choose:function(j){if(!locked&&items[offset+Number(j)])action(this,items[offset+Number(j)])},
  home:function(){if(!locked){stop();root(this,w?w.bankrupt?'broke':'home':'slots')}},
@@ -380,7 +394,7 @@ export default {
  prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}else if(page==='home'){stop();tick(this,1)}else this.home()},
  next:function(){if(locked)return;var n=dense?6:5;if(offset+n<items.length){offset+=n;draw(this)}else if(offset){offset=0;draw(this)}else if(w)this.home();else go(this,'help')},
  back:function(){if(locked)return;stop();if(page==='broke')return;if(page==='home')go(this,'time');else if(page==='slots')go(this,'help');else prevPage(this)},
- styleChart:function(){if(!locked){style=(style+1)%3;draw(this)}},
+ styleChart:function(){if(!locked){style=(style+1)%3;if(style===1&&span===1)span=4;draw(this)}},
  period:function(){if(!locked){span=span===4?1:span*2;draw(this)}},
  advance:function(){if(!locked)tick(this,1)}
 }
