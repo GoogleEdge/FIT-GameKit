@@ -67,7 +67,7 @@ function move(w,i){
  a.f=r(max(.1,f))
  }
  if(!open(w,i)){a.left=0;a.v=0;a.m=0;return}
- var beta=k===4?.12:k===2?.35:k===1?2:1
+ var beta=k===4?0.12:k===2?0.35:k===1?2:1
  var shock=(c.g-c.exp+c.shock+s*.5+(c.inf-c.rate)*.3)/1000
  var sigma=.018*w.vol/100*(1+abs(c.shock)/8)*(a.v===0?1.4:1)
  var delta=beta*(noise(w)*sigma+shock)+.23*a.m+cut((a.f/old-1)*.024,-.02,.02)

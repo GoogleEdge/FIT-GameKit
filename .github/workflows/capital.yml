@@ -38,6 +38,7 @@ jobs:
           path: dist/
       - name: Test unsigned APP on both square displays
         run: |
+          sudo apt-get install -y fonts-noto-cjk || (sudo apt-get update && sudo apt-get install -y fonts-noto-cjk)
           npm install --prefix "$RUNNER_TEMP/sim" --ignore-scripts --no-audit jszip@3.10.1
           python3 -m pip install playwright==1.51.0
           CHROME_BIN="$(which google-chrome)" python3 capital/tools/watch.py simulator "$RUNNER_TEMP/sim/node_modules/jszip/dist/jszip.min.js"

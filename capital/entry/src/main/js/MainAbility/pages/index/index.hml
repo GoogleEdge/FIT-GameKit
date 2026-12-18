@@ -3,7 +3,7 @@
   <text class="title" @click="home" style="color: {{accent}};">{{title}}</text>
   <text class="clock" @click="clock">{{time}}</text>
  </div>
- <text class="strip" style="background-color: {{panel}}; color: {{accent}};" @click="info">{{hint}}</text>
+ <div class="summary" style="background-color: {{panel}};" @click="info"><text class="strip" style="color: {{accent}};">{{hint}}</text></div>
  <div class="list" if="{{!chart}}">
   <div class="row" for="{{(j,item) in rows}}" style="background-color: {{panel}}; height: {{rh}};" @click="choose(j)">
    <text class="icon" style="color: {{accent}};">{{item.icon}}</text>
@@ -20,11 +20,11 @@
     <div style="height: {{x.tail}}; width: 2px; background-color: {{x.color}};"></div>
    </div>
   </div>
-  <div class="foot"><text class="key" @click="styleChart">{{styleName}}</text><text class="key" @click="period">{{interval}}</text><text class="key" @click="advance">推进</text></div>
+  <div class="foot"><div class="hit" @click="styleChart"><text class="key">{{styleName}}</text></div><div class="hit" @click="period"><text class="key">{{interval}}</text></div><div class="hit" @click="advance"><text class="key">推进</text></div></div>
  </div>
  <div class="foot">
-  <text class="key" @click="prev">{{left}}</text>
-  <text class="key" style="color: {{accent}};" @click="back">{{middle}}</text>
-  <text class="key" @click="next">{{right}}</text>
+  <div class="hit" @click="prev"><text class="key">{{left}}</text></div>
+  <div class="hit" @click="back"><text class="key" style="color: {{accent}};">{{middle}}</text></div>
+  <div class="hit" @click="next"><text class="key">{{right}}</text></div>
  </div>
 </div>

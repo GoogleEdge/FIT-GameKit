@@ -16,7 +16,7 @@ function pct(x){return num(x)+'%'}
 function day(t){return 'D'+(1+Math.floor(t/4))}
 function color(x){return (x>=0)!==!!reverse?'#53e8b2':'#ff7987'}
 function add(label,value,act,arg,c){
- items.push({label:label,value:value===undefined?'':String(value),icon:act?(act==='go'?'>':'+'):'·',color:c||'#c0d4eb',a:act,n:arg})
+ items.push({label:label,value:value===undefined?'':String(value),icon:act?(act==='go'||act==='market'||act==='select'||act==='slot'?'›':act==='set'?'=':'+'):'·',color:c||'#c0d4eb',a:act,n:arg})
 }
 function link(l,p,v){add(l,v||'›','go',p)}
 function set(l,v,k){add(l,v,'set',k)}
@@ -42,7 +42,7 @@ function save(ui,dest,leave){
  vault.save(dest,w,function(ok){
  locked=false
  if(dest!==id){w.slot=old;w.bank=bank}
- msg=ok?'已保存至 '+dest:'保存失败 · 保留旧档'
+ msg=ok?leave?'':dest===id&&w.t===0?'':'已保存至 '+dest:'保存失败 · 保留旧档'
  if(ok&&leave){stop();w=null;readSlots(ui)}else if(!hidden)draw(ui)
  })
 }
@@ -159,6 +159,9 @@ function menu2(ui,title,hint){
  title='持仓 · 点平仓'
  for(i=0;i<w.pos.length;i++){p=w.pos[i];add(E.name(w,p.i)+' '+p.q,num(E.pnl(w,p)),'close',i,color(E.pnl(w,p)))}
  if(!w.pos.length)add('暂无持仓')
+ link('收益与风险','risk')
+ link('交易复盘','log')
+ link('账户划转','transfer')
  }else if(page==='log'){
  title='最近交易'
  for(i=w.log.length-1;i>=0;i--){x=w.log[i];add(x[1],num(x[2]))}

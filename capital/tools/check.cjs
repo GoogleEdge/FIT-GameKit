@@ -40,7 +40,7 @@ let ui=moduleAt('pages/index/index',{$app:moduleAt("app",{market:E,storageKit:va
 Object.assign(ui,ui.data)
 ui.onInit();ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
 ui.choose(0);ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
-ui.choose(2);ui.choose(0);assert.equal(ui.rows.length,1);ui.home();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
+ui.choose(2);ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
 assert.equal(ui.rows[0].label,'金融市场')
 console.log('PASS engine, ledger, saves, navigation')
 // Stress every persisted collection, including non-ASCII strings.
@@ -98,3 +98,17 @@ ui.styleChart();assert.equal(ui.styleName,'K 线')
 ui.styleChart();assert.equal(ui.styleName,'成交量')
 ui.onHide();ui.onShow();ui.onDestroy()
 console.log('PASS intermediate stop, 16 setups, chart modes, lifecycle smoke')
+for(const type of [1,2,3,4,5,6,7]){
+ const u=E.world(91,0,1,10000,0),a=u.a[18],order=E.ticket(u,18)
+ order.type=type;order.limit=a.p*.8;order.trigger=a.p*(type===3?.8:1.2)
+ E.submit(u,order);assert.equal(u.pos.length,0)
+ if(type===4){a.p*=1.6;E.step(u);assert.equal(order.armed,1);assert.equal(u.pos.length,0);a.p*=.25}
+ else a.p*=type===1||type===3?.5:1.5
+ E.step(u);assert.equal(u.pos.length,1)
+}
+const split=E.world(82,0,1,10000,0)
+for(let k=0;k<4;k++){let t=E.ticket(split,0);t.k=k;E.submit(split,t)}
+const prior=E.balance(split);E.change(split,0,0)
+assert(Math.abs(prior-E.balance(split))<.001)
+E.change(split,0,2);assert.equal(split.pos.length,0)
+console.log('PASS deferred triggers, stop-limit activation and split across contracts')
