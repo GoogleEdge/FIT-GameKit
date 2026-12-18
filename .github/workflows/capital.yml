@@ -1,0 +1,66 @@
+name: Capital
+on:
+  push:
+    paths: ['capital/**','scripts/clean_config_in_app.py','.github/workflows/capital.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capital:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 capital/tools/icon.py
+          node capital/tools/check.cjs
+      - uses: ErBWs/setup-ohos@v2
+        with:
+          version: 6.1.1.280
+          cache: true
+      - run: |
+          python3 capital/tools/compile.py
+          python3 scripts/clean_config_in_app.py out/Capital.app
+          python3 capital/tools/pack.py
+          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath capital -TargetHeapKB 512 -TargetApi 10 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath out/js > dist/audit.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: kqakqakqa/hmlwsim
+          ref: b824770879f8ab6873d038e455a6235252c751c6
+          path: simulator
+          persist-credentials: false
+      - name: Test unsigned APP on both square displays
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sim" --ignore-scripts --no-audit jszip@3.10.1
+          python3 -m pip install playwright==1.51.0
+          CHROME_BIN="$(which google-chrome)" python3 capital/tools/watch.py simulator "$RUNNER_TEMP/sim/node_modules/jszip/dist/jszip.min.js"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-preview
+          path: out/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capital-unsigned
+          path: dist/
+          if-no-files-found: error
+  preview:
+    needs: capital
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: capital-unsigned
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .app.version.name capital/entry/src/main/config.json)
+          zip -j Capital-unsigned.zip dist/*
+          gh release create "capital-$version-dev.$GITHUB_RUN_NUMBER" Capital-unsigned.zip dist/Capital-unsigned.hap --target "$GITHUB_SHA" --prerelease --title "Capital $version · 未签名预览 #$GITHUB_RUN_NUMBER" --notes-file capital/CHANGELOG.md
