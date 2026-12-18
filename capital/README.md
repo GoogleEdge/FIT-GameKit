@@ -1,0 +1,31 @@
+# Capital 0.1.0
+
+面向 HUAWEI WATCH FIT 4 的离线金融游戏开发预览。所有公司、货币和收益均为虚构。无账号、网络请求和真实交易。
+
+## 第一笔交易
+
+1. 点击空位，选模式、难度、资金和种子。下一页可调规则，返回第一页点开始游戏。
+2. 打开金融市场，选第一只股票，点委托交易、预览订单、确认委托。初始 40% 在现货账户，20% 在保证金，10% 在衍生品，20% 在现金，10% 在银行。
+3. 点主页左下角推进六小时。点右上角控制连续运行，再点停止。点标题回主页。底部翻页，返回回到上级。
+4. 进入我的组合、持仓明细，点持仓发起平仓。未成交的单在订单管理点选撤销。空头通过做空新开，卖出现有多仓要从持仓进入。
+5. 银行信用可借还款，账户划转可存取款。选中一只资产后连续推进，进入价格与量或策略回测。换标的会清空单资产历史。
+6. 主页第二页保存并退出。离线功能默认关闭，开启后按每分钟一时段计，单次最多 120 段。重大事件可能提前暂停，主页末页继续结算或跳过。
+
+金融生涯进阶需成交至少 4 次、信用至少 55、净值至少初始的 90%。危机、高通胀、去杠杆和泡沫改变初始状态。去杠杆还要还清贷款，稳健投资需最大回撤低于 10%。沙盒可调整利率和规则、触发事件。重开时记录同一槽位最近八次峰值，沙盒单列。
+
+## 工程与构建
+
+从仓库根执行 node capital/tools/check.cjs。CLT 6.1.1.280、Node 22 与 Pillow 11.3 环境下依次运行以下命令。打包前自动生成 48×48 图标。完整流水线见 [.github/workflows/capital.yml](../.github/workflows/capital.yml)。
+
+```sh
+python3 capital/tools/icon.py
+python3 capital/tools/compile.py
+python3 scripts/clean_config_in_app.py out/Capital.app
+python3 capital/tools/pack.py
+```
+
+公开包为未签名 FA debug 包。模拟器加载 APP。真机需 com.googleedge.capital 对应设备的调试 Profile 和匹配证书与私钥，仅在私有环境签名。切勿提交签名材料。
+
+[金融规则与存档](MODEL.md) · [验证记录](VERIFY.md)
+
+原创代码及图标沿用根 MIT 许可。工程骨架、配置清洗沿用 lite-watch-starter，见 [Starter-LICENSE](../docs/Starter-LICENSE)。hmlwsim、JSZip、Playwright、Pillow 仅用于构建验证，未打入游戏。未分发华为 SDK 或第三方行情。

@@ -18,6 +18,7 @@ with zipfile.ZipFile(target) as z:
  js=z.read('assets/js/MainAbility/pages/index/index.js')
  print('compiled page',len(js))
  assert len(js)<49152
+ assert all(len(z.read(x))<49152 for x in z.namelist() if x.endswith(".js"))
 
  assert 'pack.info' not in z.namelist()
  assert cfg['app']['apiVersion']['compatible'] == 40000010

@@ -1,4 +1,4 @@
-import E from '../../common/engine.js'
+var E
 import vault from '../../common/vault.js'
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
 var slots=['...','...','...'],id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
@@ -369,7 +369,7 @@ function action(ui,x){
 }
 export default {
  data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:18,left:'',middle:'',right:'',chart:false,interval:'',styleName:''},
- onInit:function(){readSlots(this)},
+ onInit:function(){var a=typeof getApp==="function"?getApp():$app;E=(a.data||a).market;readSlots(this)},
  onShow:function(){hidden=false;if(!locked)draw(this)},
  onHide:function(){hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){hidden=true;stop();sim=null},

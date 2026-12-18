@@ -36,10 +36,44 @@ for(let t=0;t<8;t++){
  z.type=t;z.trigger=t===3?999:0;z.limit=999;z.ext=0
  E.submit(u,z);assert.equal(u.pos.length,1)
 }
-let ui=moduleAt('pages/index/index',{E,vault,setTimeout,clearTimeout})
+let ui=moduleAt('pages/index/index',{getApp:()=>({data:{market:E}}),vault,setTimeout,clearTimeout})
 Object.assign(ui,ui.data)
 ui.onInit();ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
 ui.choose(0);ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
 ui.choose(2);ui.choose(0);assert.equal(ui.rows.length,1);ui.home();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
 assert.equal(ui.rows[0].label,'金融市场')
 console.log('PASS engine, ledger, saves, navigation')
+// Stress every persisted collection, including non-ASCII strings.
+w=E.world(918,3,2,100000,0)
+for(let i=0;i<4000;i++)E.step(w)
+w.sel=18
+for(let i=0;i<64;i++)E.step(w)
+w.a[18].left=200
+for(let i=0;i<16;i++)E.submit(w,E.ticket(w,18))
+for(let i=0;i<12;i++){o=E.ticket(w,18);o.type=1;o.limit=.01;E.submit(w,o)}
+for(let i=0;i<3;i++)w.bots.push(E.bot(w,18,i))
+w.fav=Array.from({length:48},(_,i)=>i)
+assert.equal(w.pos.length,16);assert.equal(w.orders.length,12)
+save(w)
+const restore=load()
+assert.equal(JSON.stringify(restore.pos),JSON.stringify(w.pos))
+for(let i=0;i<120;i++){E.step(w);E.step(restore)}
+assert.equal(E.balance(w),E.balance(restore));assert.equal(w.rng,restore.rng)
+console.log('max shard bytes',Math.max(...Object.values(disk).map(s=>Buffer.byteLength(s))))
+for(let type=0;type<9;type++){
+ const b=E.bot(w,w.sel,type),sim=E.replay(w,b),other=E.replay(w,b)
+ const h=JSON.parse(JSON.stringify(w.h));h[32][1]*=2
+ for(let j=0;j<32;j+=8){E.chunk(sim,w.h,j);E.chunk(other,h,j)}
+ assert.deepEqual(sim,other)
+}
+for(let k=1;k<=3;k++){
+ let u=E.world(99,0,2,10000,0),z=E.ticket(u,18)
+ z.k=k;z.end=3;E.submit(u,z);assert.equal(u.pos.length,1)
+ for(let i=0;i<3;i++)E.step(u)
+ assert.equal(u.pos.length,0);assert(Math.abs(E.balance(u)-10000-u.real)<.001)
+}
+let cross=E.world(100,0,2,10000,0)
+o=E.ticket(cross,18);o.short=1;o.l=5;o.q=10
+E.submit(cross,o);cross.a[18].p*=10;E.settle(cross)
+assert.equal(cross.pos.length,0)
+console.log('PASS 1,000 days, full storage, replay prefix, expiry, cross margin')
