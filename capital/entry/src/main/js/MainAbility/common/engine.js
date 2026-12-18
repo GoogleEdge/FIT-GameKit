@@ -51,7 +51,7 @@ function macro(w){
  w.industry[j]=r(.88*w.industry[j]+noise(w))
  if(w.t%28===0)c.rate=r(cut(c.rate+.16*(c.inf-2)+.08*(c.g-2),0,18))
  }
- if(w.t%28===0)event(w,rand(w)*100<w.crisis?2:floor(rand(w)*9),floor(rand(w)*3))
+ if(w.t%28===0){var code=floor(rand(w)*8);event(w,rand(w)*100<w.crisis?2:code>=2?code+1:code,floor(rand(w)*3))}
 }
 function move(w,i){
  var a=w.a[i],k=kind(i),c=w.c[i%3],s=w.industry[floor(i/3)%3],old=a.p
@@ -66,10 +66,10 @@ function move(w,i){
  if(k===5)f=(w.a[i-42].p+w.a[i-36].p+w.a[i-30].p)/3
  a.f=r(max(.1,f))
  }
- if(!open(w,i)){a.left=0;return}
+ if(!open(w,i)){a.left=0;a.v=0;a.m=0;return}
  var beta=k===4?.12:k===2?.35:k===1?2:1
  var shock=(c.g-c.exp+c.shock+s*.5+(c.inf-c.rate)*.3)/1000
- var sigma=.018*w.vol/100*(1+abs(c.shock)/8)*(a.left===0?1.4:1)
+ var sigma=.018*w.vol/100*(1+abs(c.shock)/8)*(a.v===0?1.4:1)
  var delta=beta*(noise(w)*sigma+shock)+.23*a.m+cut((a.f/old-1)*.024,-.02,.02)
  var p=cut(old*(1+cut(delta,-.35,.35)),.05,100000)
  if(k===0)p=cut(p,a.day*(1-w.limit/100),a.day*(1+w.limit/100))
@@ -106,12 +106,12 @@ function loan(w,x,secured){
 function ticket(w,i){return {i:i,k:0,end:w.t+120,strike:w.a[i].p,l:1,short:0,q:1,iso:0,type:0,trigger:w.a[i].p,limit:w.a[i].p,trail:5,ext:w.a[i].p,armed:0,close:0,bot:0}}
 function find(w,id){for(var i=0;i<w.pos.length;i++)if(w.pos[i].id===id)return w.pos[i];return null}
 function exit(w,p){
- var o=ticket(w,p.i);o.close=p.id;o.q=abs(p.q);o.short=p.q>0?1:0;o.k=p.k;o.end=p.end;o.strike=p.strike;o.bot=p.bot
+ var o=ticket(w,p.i);o.close=p.id;o.l=p.l;o.iso=p.iso;o.q=abs(p.q);o.short=p.q>0?1:0;o.k=p.k;o.end=p.end;o.strike=p.strike;o.bot=p.bot
  o.trigger=o.ext=o.limit=quote(w,p);return o
 }
 function risk(w,o){
  var px=quote(w,o),n=min(o.q,w.a[o.i].left),side=o.short?-1:1
- var price=r(px*(1+side*(.0005+.03/w.a[o.i].v+.002*n/w.a[o.i].v)))
+ var depth=max(1,w.a[o.i].v),price=r(px*(1+side*(.0005+.03/depth+.002*n/depth)))
  var fee=r(n*price*w.fee/10000)
  return {price:price,fee:fee,n:n,cost:r(n*(o.short&&o.k>=2?w.a[o.i].p:price)/o.l)}
 }
@@ -148,7 +148,7 @@ function fill(w,o){
  else{
  if(w.pos.length>=16||z.cost+z.fee>w.cash[b]||o.l>w.lev||w.mode===1&&b>1&&(w.trades<4||credit(w)<55||balance(w)<w.start*.9))return -1
  w.cash[b]-=z.cost+z.fee;record(w,o,-z.fee)
- w.pos.push({id:++w.uid,i:o.i,k:o.k,end:o.end,strike:o.strike,q:n*(o.short?-1:1),b:b,iso:o.iso,price:z.price,margin:z.cost,bot:o.bot})
+ w.pos.push({id:++w.uid,i:o.i,k:o.k,end:o.end,strike:o.strike,q:n*(o.short?-1:1),l:o.l,b:b,iso:o.iso,price:z.price,margin:z.cost,bot:o.bot})
  w.notice='成交 '+name(w,o.i);push(w.log,[w.t,w.notice,z.price],10)
  }
  w.fees+=z.fee;w.trades++;o.q-=n;a.left-=n
@@ -157,6 +157,7 @@ function fill(w,o){
 }
 function submit(w,o){
  if(w.orders.length>=12||o.q<=0||w.bankrupt)return '订单不可用'
+ w.notice=''
  var status=fill(w,o)
  if(status<0)return '拒单 · 余额/权限/仓位'
  if(!status){w.orders.push(o);return w.notice.indexOf('部分')===0?w.notice:'已挂单'}
@@ -167,18 +168,19 @@ function maintenance(w,b){
  for(var j=0;j<w.pos.length;j++){var p=w.pos[j];if(p.b===b)n+=p.iso?max(0,p.margin+pnl(w,p)):p.margin*.4}
  return n
 }
-function settle(w){
+function settle(w,riskOnly){
  var j,p
  for(j=w.pos.length-1;j>=0;j--){
  p=w.pos[j]
  if(p.k&&p.end<=w.t){close(w,p,abs(p.q),quote(w,p),0,'到期');continue}
- if(w.t%4===0){
+ if(!riskOnly&&w.t%4===0){
  var rate=w.c[p.i%3].rate,base=p.price*abs(p.q)
  var fee=(max(0,base-p.margin)*(rate+2)+(p.q<0?base*2:0)+(p.k===1?base*.5:0))/36500
- var yieldRate=p.k?0:kind(p.i)===4?w.a[p.i].e:kind(p.i)===0&&w.t%120===0?24:kind(p.i)===5?-.6:0
- var x=yieldRate*p.q*p.price/36500-fee
+ var income=p.k?0:kind(p.i)===4?100*w.a[p.i].e:kind(p.i)===0&&w.t%360===0?365*w.a[p.i].e*5:kind(p.i)===5?-.6*w.a[p.i].p:0
+ var x=income*p.q/36500-fee
  w.cash[p.b]+=x;record(w,p,x)
  }
+ if(p.b>1&&p.margin+pnl(w,p)<p.margin*.6)w.notice='保证金预警'
  if(p.b>1&&p.iso&&p.margin+pnl(w,p)<=p.margin*.4){close(w,p,abs(p.q),quote(w,p),0,'逐仓强平');w.alarm=1}
  }
  for(var b=2;b<=3;b++)if(balance(w,b)<maintenance(w,b)){
@@ -206,6 +208,7 @@ function change(w,i,n){
  }
  push(w.past,[w.t,i,a.id,n,r(a.p)],8)
  if(w.sel===i)w.h=[]
+ if(n>=2){var ix=w.fav.indexOf(i);if(ix>=0)w.fav.splice(ix,1)}
 }
 function bot(w,i,type){return {id:++w.uid,i:i,type:type,ref:w.a[i].p,active:1,last:-28,gain:0,cap:10,threshold:2,op:0,logic:0,act:0,second:0}}
 function run(w,b){
@@ -231,7 +234,7 @@ function run(w,b){
 }
 function bar(w){
  var a=w.a[w.sel]
- push(w.h,[w.t,a.p,a.v,a.f,a.m,open(w,w.sel)?a.left:0,w.c[w.sel%3].shock,w.news.length&&w.news[w.news.length-1][0]===w.t?1:0],64)
+ push(w.h,[w.t,a.p,a.v,a.f,a.m,open(w,w.sel)?a.v:0,w.c[w.sel%3].shock,w.news.length&&w.news[w.news.length-1][0]===w.t?1:0,w.c[w.sel%3].rate,a.e],64)
 }
 function step(w){
  if(w.bankrupt)return
@@ -253,6 +256,7 @@ function step(w){
  for(i=0;i<w.orders.length;)if(fill(w,w.orders[i]))w.orders.splice(i,1);else i++
  bar(w)
  if(!w.bankrupt)for(i=0;i<w.bots.length;i++)run(w,w.bots[i])
+ settle(w,true)
  settleRisk(w)
 }
 function settleRisk(w){
@@ -264,18 +268,20 @@ function settleRisk(w){
 }
 function replay(w,b){
  var s=world(w.seed,0,w.diff,w.start,0)
- s.fee=w.fee;s.sel=b.i;s.bots=[JSON.parse(JSON.stringify(b))]
+ s.fee=w.fee;s.a[b.i].end=0;s.sel=b.i;s.bots=[JSON.parse(JSON.stringify(b))]
  s.bots[0].gain=0;s.bots[0].active=1;s.bots[0].last=-28
  return s
 }
 function chunk(s,h,start){
  var i=s.sel,b=s.bots[0],a=s.a[i]
  for(var j=start;j<min(start+8,h.length);j++){
- var z=h[j];s.t=z[0];a.p=z[1];a.v=z[2];a.f=z[3];a.m=z[4];a.left=z[5];s.c[i%3].shock=z[6]
+ var z=h[j];s.t=z[0];a.p=z[1];a.v=z[2];a.f=z[3];a.m=z[4];a.left=z[5];s.c[i%3].shock=z[6];s.c[i%3].rate=z[8];a.e=z[9];a.halt=a.left?0:s.t+1
  if(z[7])s.news=[[s.t,0,0]]
  if(!j)b.ref=a.p
+ if(s.t%4===0)s.cash[4]*=1+s.c[0].rate/36500
+ settle(s)
  for(var k=0;k<s.orders.length;)if(fill(s,s.orders[k]))s.orders.splice(k,1);else k++
- settle(s);if(a.left)run(s,b);settleRisk(s)
+ if(a.left&&!s.bankrupt)run(s,b);settle(s,true);settleRisk(s)
  }
 }
 export default {world:world,step:step,open:open,kind:kind,name:name,event:event,change:change,balance:balance,credit:credit,loan:loan,transfer:transfer,ticket:ticket,exit:exit,submit:submit,quote:quote,risk:risk,pnl:pnl,bot:bot,replay:replay,chunk:chunk,settle:settle,bar:bar}

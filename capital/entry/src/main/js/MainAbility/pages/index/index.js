@@ -3,6 +3,7 @@ import vault from '../../common/vault.js'
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
 var slots=['...','...','...'],id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
 var filter=0,fav=false,screen=0,o,b,selected,from=0,to=1,amount=100,theme=0,dense=0,reverse=0,perf=1,speed=1,auto=1,landing=0
+var custom=0,rules={vol:100,crisis:10,fee:8,lev:3}
 var style=0,span=1,msg='',sim=null,cursor=0,job=0,backlog=0
 var modes=['自由交易','金融生涯','金融挑战','金融沙盒'],levels=['入门','标准','专业','极限'],scenes=['金融危机','高通胀','去杠杆','资产泡沫','财富积累','稳健投资','自定义']
 var types=['股票','代币','外汇','商品','债券','ETF'],banks=['现金','现货','保证金','衍生品','银行'],countries=['岚洲 LUM','北湾 NAR','赤原 SOL']
@@ -18,7 +19,7 @@ function add(label,value,act,arg,c){
 }
 function link(l,p,v){add(l,v||'›','go',p)}
 function set(l,v,k){add(l,v,'set',k)}
-function stop(){if(timer!==null)clearTimeout(timer);timer=null;running=0}
+function stop(){job=0;if(timer!==null)clearTimeout(timer);timer=null;running=0}
 function go(ui,p){
  if(p!==page){if(stack.length<10)stack.push([page,offset]);page=p;offset=0}
  draw(ui)
@@ -49,7 +50,7 @@ function load(ui){
  vault.load(id,function(x){
  locked=false
  if(!x){msg='存档损坏';go(ui,'reset');return}
- w=x
+ w=x;lastSave=w.t
  var p=w.pref||[0,0,0,1,1,1,0]
  theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6]
  backlog=w.offline?Math.max(0,Math.floor((Date.now()-w.stamp)/60000)):0
@@ -74,7 +75,7 @@ function schedule(ui){
  if(!running||hidden)return
  timer=setTimeout(function(){
  timer=null
- if(!locked)tick(ui,Math.min(running===2?remain:speed,[1,4,8][perf]))
+ if(!locked)tick(ui,running===2?Math.min(remain,[1,4,8][perf]):speed)
  schedule(ui)
  },running===2?50:[1500,800,420][perf])
 }
@@ -86,7 +87,7 @@ function research(i){
  add(countries[i%3],types[k])
  if(!k){
  add('营收 / 股',num(e*7));add('每股利润',num(e));add('市盈率',num(p/e));add('市净率',num(p/(e*8)))
- add('季分红率','0.066%');add('负债 / 股',num(e*3));add('预期利润',num(e*(1+c.exp/100)))
+ add('季分红 / 股',num(e*.05));add('负债 / 股',num(e*3));add('预期利润',num(e*(1+c.exp/100)))
  add('同行市盈率',num(w.a[(i+3)%18].p/w.a[(i+3)%18].e))
  }else if(k===1){add('供应量 · 万',num(a.anchor));add('市值 · 万',num(a.anchor*p));add('开发指数',num(e*10))}
  else if(k===2){add('对手币',countries[(i+1)%3]);add('利差',pct(c.rate-w.c[(i+1)%3].rate))}
@@ -129,6 +130,8 @@ function draw(ui){
  }else if(page==='new'){
  title='创建世界';hint='空位 0'+id+' · 点选调整'
  add('开始游戏','确认','start');set('模式',modes[mode],'mode');set('难度',levels[diff],'diff');set('初始资金',money,'money');set('世界种子',seed,'seed')
+ set('自定义规则',custom?'开启':'关闭','custom')
+ if(custom){set('波动率',rules.vol+'%','cvol');set('危机概率',rules.crisis+'%','ccrisis');set('费率',rules.fee+' bp','cfee');set('杠杆上限',rules.lev,'clev')}
  if(mode===2){set('挑战',scenes[scene],'scene');set('目标净值',target+'%','target')}
  }else if(page==='home'){
  hint=w.notice||hint
@@ -153,7 +156,7 @@ function draw(ui){
  a=w.a[s];title=E.name(w,s);hint=num(a.p)+'   '+pct(a.m*100)+'   '+(E.open(w,s)?'交易中':'休市')
  add('委托交易','买 / 空','ticket');link('价格与量','chart',w.h.length+' 样本');link('基本面','research',types[E.kind(s)])
  add('自选',w.fav.indexOf(s)<0?'加入':'移除','fav');add('创建策略','+','bot')
- add('剩余流动性',a.left);add('交易时段',s%3===0?'00 / 06':s%3===1?'18 / 00':'12 / 18')
+ add('剩余流动性',a.left);add('交易时段',E.kind(s)===1?'全天':E.kind(s)===2?'工作日':E.kind(s)===3?'每日三档':s%3===0?'00 / 06':s%3===1?'18 / 00':'12 / 18')
  }else if(page==='research'){title='研究终端';hint=E.name(w,s);research(s)}
  else if(page==='trade'){
  title=o.close?'平仓委托':'委托交易';hint=E.name(w,o.i)+'    '+num(E.quote(w,o))
@@ -245,7 +248,11 @@ function draw(ui){
  add('历史峰值',num(w.peak));add('成交次数',w.trades);add('首次成交',w.badge%2?'完成':'未达成');add('增值 10%',w.badge&2?'完成':'未达成');add('历经 90 天',w.badge&4?'完成':'未达成')
  if(w.mode===2)add(scenes[w.scene],w.won?'成功':w.target+'%')
  if(w.mode===1){add('进阶条件','成交 4 笔');add('信用 / 净值','55 / 90%')}
- for(i=0;i<w.records.length;i++)add('历史 #'+w.records[i][0],num(w.records[i][1]))
+ var rank=[[w.seed,w.peak,w.mode]]
+ for(i=0;i<w.records.length;i++)if((w.records[i][2]===3)===(w.mode===3))rank.push(w.records[i])
+ rank.sort(function(u,z){return z[1]-u[1]})
+ add('本地峰值榜',w.mode===3?'沙盒':'常规')
+ for(i=0;i<rank.length;i++)add((i+1)+' · #'+rank[i][0],num(rank[i][1]))
  }else if(page==='help'){
  title='操作指南';hint='底部翻页 · 标题返回首页'
  add('1 选择市场','点资产');add('2 委托交易','预览确认');add('3 右上时间','推进');add('4 我的组合','点仓平仓');add('5 银行信用','转入资金');add('做空与杠杆','用保证金');add('合约交易','用衍生品');add('长按无效','单击切换')
@@ -262,7 +269,12 @@ function draw(ui){
  if(ui.chart)plot(ui)
 }
 function adjust(k){
- if(k==='mode')mode=(mode+1)%4
+ if(k==='custom')custom=1-custom
+ else if(k==='cvol')rules.vol=rules.vol%200+25
+ else if(k==='ccrisis')rules.crisis=(rules.crisis+5)%105
+ else if(k==='cfee')rules.fee=(rules.fee+1)%31
+ else if(k==='clev')rules.lev=rules.lev%8+1
+ else if(k==='mode')mode=(mode+1)%4
  else if(k==='diff')diff=(diff+1)%4
  else if(k==='money')money=money>=100000?1000:money*10
  else if(k==='seed')seed=(seed*73+17)%9999+1
@@ -320,7 +332,7 @@ function action(ui,x){
  if(a==='start'){
  var rec=w?w.records:[]
  if(w){rec.push([w.seed,w.peak,w.mode]);if(rec.length>8)rec.shift()}
- w=E.world(seed,mode,diff,money,scene);w.target=target;w.records=rec;backlog=0;lastSave=0
+ w=E.world(seed,mode,diff,money,scene);if(custom){w.vol=rules.vol;w.crisis=rules.crisis;w.lev=rules.lev;w.fee=rules.fee}w.target=target;w.records=rec;backlog=0;lastSave=0
  root(ui,'home');return save(ui,id,false)
  }
  if(a==='market'){fav=n;filter=0;screen=0;return go(ui,'market')}
@@ -363,11 +375,11 @@ export default {
  onDestroy:function(){hidden=true;stop();sim=null},
  choose:function(j){if(!locked&&items[offset+Number(j)])action(this,items[offset+Number(j)])},
  home:function(){if(!locked){stop();root(this,w?w.bankrupt?'broke':'home':'slots')}},
- clock:function(){if(!locked&&w&&!w.bankrupt){if(running){stop();draw(this)}else go(this,'time')}},
+ clock:function(){if(!locked&&w&&!w.bankrupt&&page!=='trade'&&page!=='preview'&&page!=='new'){if(running){stop();draw(this)}else go(this,'time')}},
  info:function(){if(!locked&&page==='home'){stop();go(this,'risk')}},
  prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}else if(page==='home'){stop();tick(this,1)}else this.home()},
  next:function(){if(locked)return;var n=dense?6:5;if(offset+n<items.length){offset+=n;draw(this)}else if(offset){offset=0;draw(this)}else if(w)this.home();else go(this,'help')},
- back:function(){if(locked)return;stop();if(page==='home')go(this,'time');else if(page==='slots')go(this,'help');else prevPage(this)},
+ back:function(){if(locked)return;stop();if(page==='broke')return;if(page==='home')go(this,'time');else if(page==='slots')go(this,'help');else prevPage(this)},
  styleChart:function(){if(!locked){style=(style+1)%3;draw(this)}},
  period:function(){if(!locked){span=span===4?1:span*2;draw(this)}},
  advance:function(){if(!locked)tick(this,1)}

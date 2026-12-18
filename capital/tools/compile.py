@@ -12,12 +12,14 @@ with TemporaryDirectory() as work:
  # Local variable shortening only. Preserve public names, HML bindings and ES5 output.
  for path in js.rglob('*.js'):
   if path.name=='app.js':continue
-  result=subprocess.check_output(['node',str(tools),str(path),'--module','--mangle','--compress','passes=1,arrows=false,unsafe=false','--ecma','5','--format','beautify=false,ecma=5'])
+  result=subprocess.check_output(['node',str(tools),str(path),'--module','--mangle','--compress','passes=1,arrows=false,unsafe=false','--ecma','5','--format','beautify=true,indent_level=0,ecma=5'])
   path.write_bytes(result)
+  print(path.name,len(result),flush=True)
  subprocess.run(['ohpm','install','--all'],cwd=game,check=True)
  subprocess.run(['hvigorw','assembleApp','--mode','project','-p','product=default','-p','buildMode=debug','--no-daemon','--accept-license'],cwd=game,check=True)
  built=game/'entry/build/default/intermediates/loader_out_lite/default/js'
  for f in built.rglob('*.js'):
+  print(f.name,f.stat().st_size,'longest line',max(map(len,f.read_bytes().splitlines())),flush=True)
   subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(f)],check=True)
  dest=Path('out')
  dest.mkdir(exist_ok=True)
