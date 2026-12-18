@@ -30,7 +30,13 @@ with TemporaryDirectory() as work:
  built=game/'entry/build/default/intermediates/loader_out_lite/default/js'
  for f in built.rglob('*.js'):
   print(f.name,f.stat().st_size,'longest line',max(map(len,f.read_bytes().splitlines())),flush=True)
-  subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(f)],check=True)
+  subprocess.run(['node','--check',str(f)],check=True)
+  status=subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(f)])
+  if status.returncode:
+   print('diagnostics',flush=True)
+   for line in f.read_text().splitlines():
+    if len(line)>500:print(line[:4600],flush=True)
+   status.check_returncode()
  dest=Path('out')
  dest.mkdir(exist_ok=True)
  shutil.copytree(built,dest/'js',dirs_exist_ok=True)

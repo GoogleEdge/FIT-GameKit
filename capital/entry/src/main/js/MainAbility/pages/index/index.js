@@ -255,7 +255,7 @@ function draw(ui){
  items=[]
  ui.chart=page==='chart'||page==='nav'
  ui.bg=theme?'#10141a':'#050d18';ui.panel=theme?'#252b32':'#102238';ui.accent=theme?'#ffcb72':'#6bf2cf'
- ui.rh=dense?15:18;ui.font=dense?16:18
+ ui.rh=dense?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
  var labels=menu0(ui,title,hint)
  title=labels[0];hint=labels[1]
@@ -372,7 +372,7 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:18,left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
+ data:{title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
  onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();readSlots(this)},
  onShow:function(){
  hidden=false

@@ -5,7 +5,7 @@
  </div>
  <text class="strip" style="background-color: {{panel}}; color: {{accent}};" @click="info">{{hint}}</text>
  <div class="list" if="{{!chart}}">
-  <div class="row" for="{{(j,item) in rows}}" style="background-color: {{panel}}; height: {{rh}}%;" @click="choose(j)">
+  <div class="row" for="{{(j,item) in rows}}" style="background-color: {{panel}}; height: {{rh}};" @click="choose(j)">
    <text class="icon" style="color: {{accent}};">{{item.icon}}</text>
    <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
    <text class="value" style="color: {{item.color}}; font-size: {{font}}px;">{{item.value}}</text>
@@ -13,19 +13,11 @@
  </div>
  <div class="list" if="{{chart}}">
   <div class="plot">
-   <div class="trace" if="{{line}}">
-    <div class="sample" for="{{(m,y) in bars}}">
-     <div style="height: {{y.gap}}%; width: 2px;"></div>
-     <div style="height: {{y.body}}%; width: 100%; background-color: {{y.color}};"></div>
-    </div>
-   </div>
-   <div class="trace" if="{{!line}}">
-   <div class="col" for="{{(k,x) in bars}}">
-    <div style="height: {{x.gap}}%; width: 3px;"></div>
-    <div style="height: {{x.top}}%; width: 2px; background-color: {{x.color}};"></div>
-    <div style="height: {{x.body}}%; width: 7px; background-color: {{x.color}};"></div>
-    <div style="height: {{x.tail}}%; width: 2px; background-color: {{x.color}};"></div>
-   </div>
+   <div class="col" for="{{(k,x) in bars}}" style="width: {{x.width}};">
+    <div style="height: {{x.gap}}; width: 2px;"></div>
+    <div style="height: {{x.top}}; width: 2px; background-color: {{x.color}};"></div>
+    <div style="height: {{x.body}}; width: {{x.thick}}; background-color: {{x.color}};"></div>
+    <div style="height: {{x.tail}}; width: 2px; background-color: {{x.color}};"></div>
    </div>
   </div>
   <div class="foot"><text class="key" @click="styleChart">{{styleName}}</text><text class="key" @click="period">{{interval}}</text><text class="key" @click="advance">推进</text></div>

@@ -40,7 +40,13 @@ function plot(ui,w,page,style,span,color){
  }
  bars.push({gap:Math.floor((hi-z[3])*scale)+2,top:Math.floor((z[3]-Math.max(z[0],z[1]))*scale),body:Math.max(1,Math.floor(Math.abs(z[1]-z[0])*scale)),tail:Math.floor((Math.min(z[0],z[1])-z[2])*scale),color:color(z[1]-z[0])})
  }
- ui.line=!style||page==='nav';ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
+ ui.line=!style||page==='nav';for(var idx=0;idx<bars.length;idx++){
+ var bar=bars[idx]
+ bar.width=ui.line?'1.55%':'6%'
+ bar.thick=ui.line?'100%':'7px'
+ bar.gap+='%';bar.body+='%';bar.top+='%';bar.tail+='%'
+ }
+ ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
  ui.styleName=page==='nav'?'日净值':['折线','K 线','成交量'][style];ui.interval=span+(page==='nav'?' 日':' 时段')
 }
 export default {research:research,plot:plot}
