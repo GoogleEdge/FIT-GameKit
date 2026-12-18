@@ -16,20 +16,32 @@ jobs:
       - run: |
           python3 -m pip install Pillow==11.3.0
           python3 scripts/art.py
-          cp kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
+          cp kit/grid.js kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
           node scripts/check.cjs
       - uses: ErBWs/setup-ohos@v2
         with:
           version: 6.1.1.280
           cache: true
-      - working-directory: games/pocket-city
-        run: |
-          ohpm install --all
-          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon --accept-license
       - run: |
-          python3 scripts/clean_config_in_app.py games/pocket-city/build/outputs/default/*.app
+          python3 scripts/compile.py
+          python3 scripts/clean_config_in_app.py out/PocketCity.app
           python3 scripts/pack.py
-          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath games/pocket-city -TargetHeapKB 64 -TargetApi 10 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath games/pocket-city/entry/build/default/intermediates/loader_out_lite/default/js > dist/audit.txt
+          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath games/pocket-city -TargetHeapKB 64 -TargetApi 10 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath out/js > dist/audit.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: kqakqakqa/hmlwsim
+          ref: b824770879f8ab6873d038e455a6235252c751c6
+          path: simulator
+          persist-credentials: false
+      - name: Test unsigned APP on both square displays
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sim" --ignore-scripts --no-audit jszip@3.10.1
+          python3 -m pip install playwright==1.51.0
+          CHROME_BIN="$(which google-chrome)" python3 scripts/watch.py simulator "$RUNNER_TEMP/sim/node_modules/jszip/dist/jszip.min.js"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-preview
+          path: out/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: pocket-city-unsigned

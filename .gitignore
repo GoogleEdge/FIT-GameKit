@@ -11,3 +11,5 @@ local.properties
 dist/
 *.png
 **/common/vault.js
+**/common/grid.js
+out/

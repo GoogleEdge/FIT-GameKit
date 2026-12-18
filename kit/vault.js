@@ -1,3 +1,4 @@
+import grid from './grid.js';
 import file from '@system.file';
 import storage from '@system.storage';
 function path(slot, bank, i) {
@@ -52,7 +53,7 @@ function save(id, c, done) {
       if (i === 4) str = JSON.stringify([stamp, checks, hash(state), state]);
       else {
         for (var j = i * 1024; j < (i + 1) * 1024; j++) {
-          var v = c.a[j] % 1000;
+          var v = grid.get(c.a, j) % 1000;
           str += String.fromCharCode(33 + Math.floor(v / 32), 33 + (v % 32));
         }
         checks.push(hash(str));
@@ -72,7 +73,7 @@ function save(id, c, done) {
 }
 function load(id, done) {
   head(id, function (ptr) {
-    if (!ptr) return done(null);
+    if (!ptr || '01'.indexOf(ptr.charAt(0)) < 0) return done(null);
     var first = Number(ptr.charAt(0));
     function read(bank) {
       var i = 4,
@@ -92,24 +93,45 @@ function load(id, done) {
             if (i === 4) {
               try {
                 meta = JSON.parse(str);
-                if (hash(meta[3]) !== meta[2]) return bad();
+                if (
+                  !meta ||
+                  typeof meta[0] !== 'number' ||
+                  !meta[1] ||
+                  meta[1].length !== 4 ||
+                  typeof meta[3] !== 'string' ||
+                  hash(meta[3]) !== meta[2]
+                )
+                  return bad();
                 s = JSON.parse(meta[3]);
                 if (s.v === 1) {
                   s.v = 2;
                   s.log = s.log || [];
                   s.hist = s.hist || [];
                 }
-                if (s.v !== 2 || !s.tax || !s.hist || !s.budget) return bad();
+                if (
+                  s.v !== 2 ||
+                  !s.tax ||
+                  s.tax.length !== 3 ||
+                  !s.hist ||
+                  s.hist.length > 16 ||
+                  !s.budget ||
+                  s.budget.length !== 9 ||
+                  !s.log ||
+                  s.log.length > 5 ||
+                  typeof s.cash !== 'number' ||
+                  typeof s.day !== 'number'
+                )
+                  return bad();
               } catch (e) {
                 return bad();
               }
               i = 0;
             } else {
-              if (str.length !== 2048 || hash(str) !== meta[1][i]) return bad();
+              if (!str || str.length !== 2048 || hash(str) !== meta[1][i]) return bad();
               for (var j = 0; j < 2048; j += 2) {
                 var v = (str.charCodeAt(j) - 33) * 32 + str.charCodeAt(j + 1) - 33;
-                if (v < 0 || v > 784 || v % 100 > 84) return bad();
-                a.push(v);
+                if (v < 0 || v > 784 || v % 100 > 84 || (v % 100 < 8 && v % 101 !== 0)) return bad();
+                grid.append(a, i * 1024 + j / 2, v);
               }
               i++;
             }

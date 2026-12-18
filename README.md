@@ -20,6 +20,6 @@
 - 游戏代码与程序绘制素材采用仓库根目录 MIT 许可。仓库不包含华为 SDK。
 <!--catalog-->
 
-### 方寸都市 · 0.1.1
+### 方寸都市 · 0.2.0
 
 [游戏和操作指南](games/pocket-city/README.md) · [构建与下载](https://github.com/GoogleEdge/FIT-GameKit/releases)

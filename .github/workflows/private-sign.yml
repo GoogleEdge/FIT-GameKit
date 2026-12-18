@@ -15,17 +15,14 @@ jobs:
       - run: |
           python3 -m pip install Pillow==11.3.0
           python3 scripts/art.py
-          cp kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
+          cp kit/grid.js kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
           npm ci --ignore-scripts --prefix tools/sign
       - uses: ErBWs/setup-ohos@v2
         with:
           version: 6.1.1.280
-      - working-directory: games/pocket-city
-        run: |
-          ohpm install --all
-          hvigorw assembleApp --mode project -p product=default -p buildMode=debug --no-daemon --accept-license
       - run: |
-          python3 scripts/clean_config_in_app.py games/pocket-city/build/outputs/default/*.app
+          python3 scripts/compile.py
+          python3 scripts/clean_config_in_app.py out/PocketCity.app
           python3 scripts/pack.py
       - env:
           PC_KEY_PEM: ${{ secrets.PC_KEY_PEM }}

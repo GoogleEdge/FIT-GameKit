@@ -1,6 +1,11 @@
 import sim from '../../common/city.js';
 import vault from '../../common/vault.js';
-var c,
+var pending,
+  pulse,
+  hidden,
+  targets,
+  draft,
+  c,
   timer,
   alive,
   busy,
@@ -39,7 +44,10 @@ var groups = '道路 分区 电力 供水 教育 医疗 治安 消防 交通 绿
   ' ',
 );
 var layers = '原貌 拥堵 供电 供水 污染 教育 医疗 治安 消防 人口 就业 满意 土地'.split(' ');
-var metrics = '人口 收入 支出 住宅需求 商业需求 工业需求 就业 满意 教育 净迁入'.split(' ');
+var metrics =
+  '人口 收入 支出 住宅需求 商业需求 工业需求 就业 满意 教育 净迁入 医疗 治安 消防 公交 绿化 环卫'.split(
+    ' ',
+  );
 var guide = [
   '',
   '沿中心横铺一条道路',
@@ -62,17 +70,17 @@ function init(city) {
   cy = 32;
   z = 1;
   layer = rate = phase = 0;
-  quality = 1;
+  quality = c.s.quality === undefined ? 1 : c.s.quality;
+  slow = false;
   mini = false;
   tool = anchor = selected = -1;
   proposal = null;
-  sim.scan(c);
 }
 function roads(i) {
   var mask = 0;
   for (var j = 0; j < 4; j++) {
     var k = i + [-64, 64, -1, 1][j],
-      v = c.a[k] % 100;
+      v = sim.get(c.a, k) % 100;
     if (v >= 8 && v <= 11 && (j < 2 || floor(k / 64) === floor(i / 64))) mask += 1 << j;
   }
   return 85 + (mask || 12);
@@ -82,8 +90,8 @@ function dims() {
     h = mini ? 8 : [4, 6, 9][z];
   return [w, h, max(0, min(64 - w, cx - floor(w / 2))), max(0, min(64 - h, cy - floor(h / 2)))];
 }
-function index(j) {
-  var r = dims();
+function index(j, r) {
+  if (!r) r = dims();
   return mini
     ? floor(j / 8) * 512 + (j % 8) * 8 + 260
     : (r[3] + floor(j / r[0])) * 64 + r[2] + (j % r[0]);
@@ -106,8 +114,10 @@ function mark(t) {
 function draw(v, msg) {
   view = 'map';
   v.map = true;
-  v.rows = [];
-  var r = dims(),
+  if (v.rows.length) v.rows = [];
+  var changed = false,
+    old = v.tiles,
+    r = dims(),
     a = [],
     s = c.s,
     night = quality && s.day % 8 >= 5;
@@ -115,23 +125,24 @@ function draw(v, msg) {
   v.size = mini ? 31 : [56, 42, 28][z];
   v.inner = v.size - (anchor >= 0 || selected >= 0 ? 4 : 0);
   for (var j = 0; j < r[0] * r[1]; j++) {
-    var i = index(j),
-      t = c.a[i] % 100,
+    var i = index(j, r),
+      t = sim.get(c.a, i) % 100,
       color = night ? '#182845' : '#79a577',
       pic = '';
     if (mini) {
       var top = t;
       for (var y = -4; y < 4; y++)
         for (var x = -4; x < 4; x++) {
-          var k = c.a[i + y * 64 + x] % 100;
-          if (k >= 8 || (k === 5 && top < 8)) top = k;
+          var k = sim.get(c.a, i + y * 64 + x) % 100;
+          if (k > top || (k === 3 && top < 3)) top = k;
         }
       color = mark(top);
     } else if (layer === 12) color = mark(t);
     else if (layer) color = palette[min(4, floor(sim.value(c, i, layer) / 21))];
     else {
       var id = t >= 8 && t <= 10 ? roads(i) : t;
-      if (night) id += 200;
+      if (i === s.alert && s.alertUntil >= s.day && phase % 2 && quality && !slow) id = 310 + s.disaster;
+      else if (night) id += 200;
       else if (
         quality &&
         !slow &&
@@ -152,9 +163,13 @@ function draw(v, msg) {
       color = '#ffce55';
       if (proposal && !proposal.err) pic = '/common/t/' + (tool >= 85 ? 0 : tool) + '.png';
     }
-    a.push({ color: color, pic: pic });
+    if (old[j] && old[j].color === color && old[j].pic === pic) a.push(old[j]);
+    else {
+      changed = true;
+      a.push({ color: color, pic: pic });
+    }
   }
-  v.tiles = a;
+  if (changed || a.length !== old.length) v.tiles = a;
   v.title = (s.mode === 3 ? '无限' : s.cash) + '  /  ' + s.pop + '人';
   v.badge = 'D' + s.day + ' ' + ['停', '1×', '2×', '4×'][rate];
   v.hint =
@@ -255,19 +270,44 @@ function finance(v, p) {
   for (var i = 0; i < 3; i++) a.push(['住宅', '商业', '工业'][i] + '税 ' + s.tax[i] + '% 收' + m.inc[i]);
   a.push('特许收入 ' + m.inc[3], '补助 ' + m.inc[4]);
   for (i = 0; i < 9; i++) a.push(groups[i + 2] + ' ' + s.budget[i] + '% 费' + m.fees[i]);
-  a.push('产业地标费 ' + m.fees[9]);
+  a.push('产业地标费 '+m.fees[9],'上日净额 '+(s.lastNet||0),'灾害修复 '+(s.damage||0));
   menu(v, 'finance', '财政 · ' + s.cash, a, p);
 }
 function advice(v) {
   var m = c.m,
     a = [];
-  if (m.bad >= 0) a.push(coord(m.bad) + ' 查路网水电');
-  if (m.cap <= c.s.pop + 4) a.push('住宅紧张 · 扩住宅区');
-  if (m.traffic > 50) a.push('红色拥堵区增公交');
-  if (m.unemp > 20) a.push('失业偏高 · 补工商区');
-  if (m.balance < 0) a.push('赤字 · 降预算或调税');
-  if (m.poll > 30) a.push('污染区增公园和环卫');
-  for (var j = 2; j <= 5; j++) if (m.cover[j] < 45) a.push(groups[j + 2] + '不足 · 蓝区补建');
+
+  targets = [];
+  function flag(text, l, low) {
+    var n = -1,
+      best = low ? 101 : -1;
+    for (var j = 0; j < 64; j++) {
+      var z = c.z[j],
+        q = (j % 8) * 8 + floor(j / 8) * 512 + 260,
+        f = sim.value(c, q, l);
+      if (z[0] + z[1] && (low ? f < best : f > best)) {
+        best = f;
+        n = q;
+      }
+    }
+    targets.push([n, l]);
+    a.push((n < 0 ? '' : coord(n) + ' ') + text);
+  }
+  if (m.bad >= 0) {
+    var net = floor(sim.get(c.a, m.bad) / 1000) * 3;
+    var power = sim.value(c, m.bad, 2) <100;
+    targets.push([m.bad, power ? 2 : 3]);
+    a.push(coord(m.bad) + (net ? (power ? ' 缺电·补电站' : ' 缺水·增水塔') : ' 断路·接主网'));
+  }
+  if (m.cap <= c.s.pop + 4) flag('住宅满·扩建', 9, false);
+  if (m.traffic > 50) flag('拥堵·加公交', 1, false);
+  if (m.unemp > 20) flag('失业·补岗位', 10, true);
+  if (m.balance < 0) {
+    targets.push(null);
+    a.push('赤字·调整预算');
+  }
+  if (m.poll > 30) flag('污染·加绿化', 4, false);
+  for (var j = 2; j <= 5; j++) if (m.cap && m.cover[j] < 45) flag('补建' + groups[j + 2], j + 3, true);
   menu(v, 'advice', '市政顾问', a.length ? a : ['各项运行平稳']);
 }
 function stats(v, p) {
@@ -291,13 +331,13 @@ function graph(v, i) {
     minV = 0,
     j;
   for (j = 0; j < h.length; j++) {
-    maxV = max(maxV, h[j][i]);
-    minV = min(minV, h[j][i]);
+    maxV = max(maxV, h[j][i] || 0);
+    minV = min(minV, h[j][i] || 0);
   }
   for (var y = 4; y >= 0; y--) {
     var line = '';
     for (j = 0; j < h.length; j++)
-      line += floor((4 * (h[j][i] - minV)) / (maxV - minV)) === y ? '●' : '·';
+      line += floor((4 * ((h[j][i] || 0) - minV)) / (maxV - minV)) === y ? '●' : '·';
     a.push(line);
   }
   menu(v, 'graph', metrics[i] + ' ' + minV + '~' + maxV, a);
@@ -314,6 +354,19 @@ function storeCity(v, id, cb) {
     }
     if (cb) cb();
   });
+}
+function rename(v, p) {
+  menu(
+    v,
+    'rename',
+    draft || '输入城市名 · 最多六字',
+    ['保存', '退格', '清空', '揭', '东'].concat(
+      '晴川云港松原江城星沙青屿岚海陵新安鹿鸣南北西山河湖湾花园岛林州都镇市天风月光潮汕ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split(
+        '',
+      ),
+    ),
+    p,
+  );
 }
 function slotMenu(v) {
   menu(v, 'manage', c.s.name, ['立即保存', '城市改名', '复制到空位', '删除本城', '返回选城']);
@@ -334,9 +387,41 @@ function loadCity(v) {
     }
     init(city);
     var n = c.s.offline ? max(0, min(12, floor((Date.now() - city.stamp) / 60000))) : 0;
-    for (var i = 0; i < n; i++) sim.tick(c);
-    draw(v, c.recovered ? '已恢复备份' : n ? '离线推进 ' + n + ' 天' : '');
+    settle(v, n, c.recovered ? '已恢复备份' : '', n > 0 || c.recovered);
   });
+}
+// Keep a single resumable job per page. Time does not advance while a menu is open.
+function settle(v, n, msg, save) {
+  busy = true;
+  pending = { left: n, total: n, msg: msg, save: save };
+  v.title = n ? '离线结算' : '更新路网';
+  pump(v);
+}
+function pump(v) {
+  if (!alive || !active || !pending||pending.writing) return;
+  var job = pending;
+  if (!c.net || c.dirty) {
+    if (!sim.step(c, 1024)) {
+      pulse = setTimeout(function () {
+        pump(v);
+      }, 5);
+      return;
+    }
+    sim.scan(c);
+  }
+  if (job.left) {
+    sim.tick(c);
+    job.left--;
+    v.title = '离线 ' + (job.total - job.left) + ' / ' + job.total;
+    pulse = setTimeout(function () {
+      pump(v);
+    }, 8);
+    return;
+  }
+  pending = null;
+  busy = false;
+  draw(v, job.msg || (job.total ? '离线推进 ' + job.total + ' 天' : ''));
+  if (job.save) storeCity(v, slot);
 }
 function loop(v) {
   if (!active || !alive) return;
@@ -345,10 +430,13 @@ function loop(v) {
   timer = setTimeout(function () {
     if (!active || !alive) return;
     if (c && !busy && view === 'map' && tool < 0 && !mini && rate) {
-      slow = Date.now() - now > wait + 250;
+      if (Date.now() - now > wait + 250) slow = true;
+      else if (phase % 5 === 0) slow = false;
       phase++;
+      var began = Date.now();
       sim.tick(c);
       draw(v);
+      if (Date.now() - began > wait / 3) slow = true;
       if (c.s.day % 10 === 0) storeCity(v, slot);
     }
     loop(v);
@@ -370,6 +458,8 @@ export default {
     right: '市政',
   },
   onInit: function () {
+    pending = null;
+    hidden = 0;
     alive = true;
     active = false;
     c = null;
@@ -379,16 +469,36 @@ export default {
   onShow: function () {
     if (!active) {
       active = true;
+      if (pending) pump(this);
+      else if (hidden && c && !busy && c.s.offline && Date.now() - hidden >= 60000) {
+        cancel();
+        settle(this, min(12, floor((Date.now() - hidden) / 60000)), '', true);
+      }
+      hidden = 0;
       loop(this);
     }
   },
   onHide: function () {
     active = false;
+    hidden = Date.now();
     clearTimeout(timer);
+    clearTimeout(pulse);
     if (c && !busy) storeCity(this, slot);
+    else if (c && pending && !pending.total) {
+      var job=pending,v=this
+      if(!job.writing){
+       job.writing=true
+       vault.save(slot,c,function(ok){
+         if(job!==pending)return
+         job.save=!ok;job.writing=false;pump(v)
+       })
+      }
+    }
   },
   onDestroy: function () {
     alive = false;
+    clearTimeout(pulse);
+    pending = targets = null;
     active = false;
     clearTimeout(timer);
     c = list = proposal = opt = null;
@@ -427,7 +537,7 @@ export default {
   tap: function (j) {
     if (busy || Date.now() < skip) return;
     var i = index(Number(j)),
-      t = c.a[i] % 100;
+      t = sim.get(c.a, i) % 100;
     if (mini) {
       mini = false;
       cx = i % 64;
@@ -461,8 +571,10 @@ export default {
   info: function () {
     if (!busy && selected >= 0 && tool < 0) {
       var a = [];
+      var n = floor(sim.get(c.a, selected) / 1000) * 3;
+      if (n) a.push('电 ' + c.net[n] + '   水 ' + c.net[n + 1], '路网需求 ' + c.net[n + 2]);
       for (var j = 1; j < 12; j++) a.push(layers[j] + ' ' + sim.value(c, selected, j));
-      menu(this, 'info', sim.names[c.a[selected] % 100] + ' ' + coord(selected), a);
+      menu(this, 'info', sim.names[sim.get(c.a, selected) % 100] + ' ' + coord(selected), a);
     }
   },
   home: function () {
@@ -481,9 +593,8 @@ export default {
     if (busy) return;
     if (proposal && !proposal.err) {
       sim.apply(c, proposal);
-      sim.scan(c);
       cancel();
-      draw(this);
+      settle(this, 0, '', false);
       return;
     }
     cancel();
@@ -562,8 +673,7 @@ export default {
     if (view === 'setup') {
       if (!i) {
         init(sim.create(opt));
-        draw(v);
-        storeCity(v, slot);
+        settle(v, 0, '', true);
         return;
       }
       if (i < 5) {
@@ -605,7 +715,7 @@ export default {
         );
       if (i === 7) slotMenu(v);
       if (i === 8) {
-        quality = (quality + 1) % 3;
+        quality = s.quality = (quality + 1) % 3;
         main(v, page);
       }
       if (i === 9) {
@@ -632,8 +742,10 @@ export default {
         storeCity(v, slot, function () {
           draw(v, '已保存');
         });
-      if (i === 1)
-        menu(v, 'rename', '选择城市名', '晴川 云港 松原 江城 星沙 青屿 东岚 海陵 新安 鹿鸣'.split(' '));
+      if (i === 1) {
+        draft = '';
+        rename(v, 0);
+      }
       if (i === 2) menu(v, 'copy', '仅可复制到空位', ['城市 1', '城市 2', '城市 3']);
       if (i === 3) menu(v, 'delete', '删除后无法恢复', ['取消', '确认删除本城']);
       if (i === 4)
@@ -658,7 +770,18 @@ export default {
       return;
     }
     if (view === 'rename') {
-      s.name = list[i];
+      if (i) {
+        if (i === 1) draft = draft.substring(0, draft.length - 1);
+        else if (i === 2) draft = '';
+        else if (draft.length < 6) draft += list[i];
+        rename(v, page);
+        return;
+      }
+      if (!draft) {
+        v.title = '请先输入名称';
+        return;
+      }
+      s.name = draft;
       storeCity(v, slot, function () {
         slotMenu(v);
       });
@@ -681,9 +804,9 @@ export default {
       });
       return;
     }
-    if (view === 'events' && i && s.alert !== undefined) {
-      cx = s.alert % 64;
-      cy = floor(s.alert / 64);
+    if (view === 'events' && i && s.locations && s.locations[i - 1] >= 0) {
+      cx = s.locations[i - 1] % 64;
+      cy = floor(s.locations[i - 1] / 64);
       draw(v);
       return;
     }
@@ -703,7 +826,7 @@ export default {
       finance(v, page);
       return;
     }
-    if (view === 'stats' && i >= 5 && i < 15) {
+    if (view === 'stats' && i >= 5 && i < 5 + metrics.length) {
       if (s.hist.length) graph(v, i - 5);
       else v.title = '先运行一天';
       return;
@@ -713,10 +836,21 @@ export default {
       draw(v, layer === 12 ? '绿住 · 蓝商 · 黄工 · 红公' : '');
       return;
     }
-    if (view === 'advice' && i === 0 && c.m.bad >= 0) {
-      cx = c.m.bad % 64;
-      cy = floor(c.m.bad / 64);
-      layer = 2;
+    if (view === 'advice') {
+      if (!targets.length) {
+        draw(v);
+        return;
+      }
+      if (!targets[i]) {
+        finance(v);
+        return;
+      }
+      var focus = targets[i][0];
+      if (focus >= 0) {
+        cx = focus % 64;
+        cy = floor(focus / 64);
+      }
+      layer = targets[i][1];
       draw(v);
       return;
     }
@@ -724,8 +858,7 @@ export default {
       cat = i;
       if (i === 15) {
         var ok = sim.undo(c);
-        sim.scan(c);
-        draw(v, ok ? '已撤销' : '仅限当日上次建设');
+        settle(v, 0, ok ? '已撤销' : '仅限当日上次建设', false);
         return;
       }
       if (i >= 13) {

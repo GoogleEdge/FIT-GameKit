@@ -4,14 +4,15 @@ const fs = require('fs'),
 const root = 'games/pocket-city/entry/src/main/js/MainAbility/';
 function read(path, env = {}) {
   return vm.runInNewContext(
-    fs
+    '(function(){'+fs
       .readFileSync(path, 'utf8')
       .replace(/^import .*$/gm, '')
-      .replace('export default', 'var api=') + '\n;api',
+      .replace('export default', 'var api=') + '\n;return api})()',
     env,
   );
 }
-const g = read(root + 'common/city.js');
+const grid = read('kit/grid.js');
+const g = read(root + 'common/city.js', { grid });
 const opts = { mode: 0, seed: 123, d: 1, land: 0, events: 0, harm: 1, bonus: 0, goal: 0, name: '晴川' };
 const c = g.create(opts);
 assert.deepEqual(c.a, g.create(opts).a);
@@ -37,7 +38,9 @@ const db = {},
   files = {};
 let failure = false;
 const vault = read('kit/vault.js', {
+  grid,
   storage: {
+    delete:o=>{delete db[o.key];o.success()},
     set: (o) => {
       db[o.key] = o.value;
       o.success();
@@ -45,13 +48,14 @@ const vault = read('kit/vault.js', {
     get: (o) => o.success(db[o.key] || ''),
   },
   file: {
+    delete:o=>{delete files[o.uri];o.success()},
     writeText: (o) => {
-      if (failure) return o.fail();
+      if (failure===true||o.uri.endsWith(failure))return o.fail();
       files[o.uri] = o.text;
       assert(Buffer.byteLength(o.text) < 4096);
       o.success();
     },
-    readText: (o) => o.success({ text: files[o.uri] }),
+    readText: (o) => o.uri in files? o.success({ text: files[o.uri] }):o.fail(),
   },
 });
 vault.save(0, c, assert.ok);
@@ -80,3 +84,108 @@ for (let i = 0; i < 4; i++) {
 console.log(
   'PASS seed, construction, undo, growth, network split, save failure and recovery, 4 x 365 days',
 );
+// Interruption after two successful writes must never select the uncommitted bank.
+const old=g.create(opts)
+old.s.v=1
+delete old.s.hist
+delete old.s.log
+vault.save(1,old,assert.ok)
+old.s.day=99
+failure='_2.txt'
+vault.save(1,old,x=>assert.equal(x,false))
+failure=false
+vault.load(1,b=>{
+ assert.equal(b.s.day,0)
+ assert.equal(b.s.v,2)
+ assert.equal(b.s.hist.length,0)
+ for(let i=0;i<4096;i++)assert.equal(grid.get(b.a,i),grid.get(old.a,i))
+})
+const fresh=g.create(opts)
+g.scan(fresh)
+assert.equal(fresh.blocks.length,0)
+const road=g.plan(fresh,8,2078,2082)
+assert(g.apply(fresh,road))
+assert(!g.apply(fresh,road))
+assert(!g.step(fresh,128))
+assert(!g.undo(fresh))
+while(!g.step(fresh,128)){}
+g.scan(fresh)
+assert.equal(fresh.blocks.length,2)
+assert(g.undo(fresh))
+g.scan(fresh)
+assert.equal(fresh.blocks.length,0)
+assert(g.plan(fresh,8,-1,2).err)
+assert(g.plan(fresh,12,0,4095).err)
+for(let mode=0;mode<4;mode++){
+ for(let d=0;d<4;d++){
+  const b=g.create({...opts,mode,d,land:d,goal:d})
+  g.scan(b)
+  assert.equal(g.unlock(b.s,84),mode!==1)
+  if(mode===3)assert.equal(g.plan(b,84,2080,2080).cost,0)
+ }
+}
+const dense=g.create({...opts,mode:3,harm:2,events:2})
+for(let i=0;i<4096;i++){
+ const x=i%64,y=Math.floor(i/64)
+ grid.set(dense.a,i,x===0||y%3===1?9:x<=3?34:x<=6?39:x%9===0?40+x%35:x%4===0?28:x%5===0?22:17)
+}
+let batches=1
+while(!g.step(dense,512))batches++
+assert(batches>16)
+g.scan(dense)
+const cap=dense.m.cap
+assert(cap>10000)
+dense.s.budget[0]=25
+g.scan(dense)
+assert(dense.m.cap>0&&dense.m.cap<cap)
+dense.s.budget[0]=100
+g.scan(dense)
+for(let i=0;i<730;i++){
+ g.tick(dense)
+ assert(Number.isFinite(dense.s.cash)&&dense.s.pop>=0)
+ assert(dense.s.hist.length<=16&&dense.s.log.length<=5)
+}
+vault.save(2,dense,assert.ok)
+vault.load(2,b=>{
+ assert.equal(b.s.day,730)
+ for(let i=0;i<4096;i++)assert.equal(grid.get(dense.a,i)%1000,grid.get(b.a,i))
+})
+console.log('PASS interrupted writes, migration, chunk compaction, 16 combinations, dense city 730 days, batches',batches)
+// A virtual clock lets the actual page lifecycle run without waiting twelve minutes.
+for(let n=0;n<3;n++)vault.remove(n,assert.ok)
+let now=Date.now(),seq=0
+const timers=new Map()
+function flush(){
+ for(let i=0;i<100;i++){
+  let t=Array.from(timers).find(x=>x[1].ms<100)
+  if(!t)return
+  timers.delete(t[0]);t[1].fn()
+ }
+ assert.fail('sliced work did not finish')
+}
+const page=read(root+'pages/index/index.js',{sim:g,vault,Date:{now:()=>now},
+ setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},
+ clearTimeout:id=>timers.delete(id)})
+Object.assign(page,page.data)
+page.onInit();page.onShow();page.choose(0);page.choose(0);flush()
+assert(page.map)
+page.home();page.next();page.choose(4);page.back()
+page.onHide()
+assert.equal(timers.size,0)
+now+=86400000
+page.onShow();flush()
+assert(page.badge.startsWith('D12 '))
+page.onHide();page.onShow();flush()
+assert(page.badge.startsWith('D12 '))
+page.home();page.next();page.choose(2);page.choose(1)
+page.choose(3);page.choose(4);page.choose(0)
+assert.equal(db['pc.slot.0'].substring(1),'揭东')
+page.choose(2);page.choose(1)
+assert.equal(db['pc.slot.1'].substring(1),'揭东')
+page.home();page.next();page.choose(2);page.choose(3);page.choose(1)
+assert(!db['pc.slot.0']&&db['pc.slot.1'])
+page.choose(1);flush()
+assert(page.map)
+page.onHide();page.onDestroy()
+assert.equal(timers.size,0)
+console.log('PASS pause/resume, 12-day cap, rename, copy, delete, reopen, timer cleanup')

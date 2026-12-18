@@ -1,3 +1,6 @@
+import grid from './grid.js';
+var get = grid.get,
+  put = grid.set;
 var names =
   '草地 林地 平原 河流 海岸 海洋 山地 矿藏 道路 主干路 高速路 桥梁 住宅区 木屋 叠墅 洋房 公寓 云邸 商业区 便利店 餐馆 商街 写字楼 购物城 工业区 作坊 仓库 纺织厂 机械厂 芯片厂 风机 光伏站 燃煤厂 生物电厂 聚光塔 水塔 泵站 净水厂 污水厂 淡化厂 小学 中学 职校 大学 科学院 诊所 急救站 医院 医学院 医疗城 警亭 派出所 警局 巡防署 指挥部 消防点 消防站 消防局 救援站 救援中心 巴士站 电车站 地铁站 火车站 枢纽 花园 球场 公园 植物园 湿地 回收站 转运站 处理厂 再生厂 生态园 商厦 矿业园 体育场 港口 机场 钟楼 展览馆 剧院 博物馆 星塔 拆除 平整'.split(
     ' ',
@@ -77,17 +80,20 @@ function create(o) {
     if (s.land === 3 && Math.abs(x - 32) > 9 && u < 550) b = 6;
     if (s.mode === 2 && s.goal === 3 && (x < 22 || x > 41 || y < 22 || y > 41)) b = 5;
     if (Math.abs(x - 32) < 8 && Math.abs(y - 32) < 5) b = 0;
-    a.push(b * 101);
+    grid.append(a, i, b * 101);
   }
   if (s.mode === 2) {
     s.guide = 0;
     s.pop = 84;
     for (x = 26; x < 39; x++) {
       i = 2048 + x;
-      a[i] = 8;
-      a[i - 64] = s.goal === 2 ? 17 : 16;
-      a[i + 64] =
-        x === 26 ? 32 : x === 27 ? 37 : x < 31 ? 21 : s.goal === 1 ? 29 : s.goal === 2 ? 28 : 26;
+      put(a, i, 8);
+      put(a, i - 64, s.goal === 2 ? 17 : 16);
+      put(
+        a,
+        i + 64,
+        x === 26 ? 32 : x === 27 ? 37 : x < 31 ? 21 : s.goal === 1 ? 29 : s.goal === 2 ? 28 : 26,
+      );
     }
     if (s.goal === 2) s.pop = 180;
     if (s.goal === 0) {
@@ -98,6 +104,7 @@ function create(o) {
   return { s: s, a: a };
 }
 function plan(c, t, p, q) {
+  if (t < 8 || t > 86 || p < 0 || q < 0 || p >= 4096 || q >= 4096) return { err: '地块越界' };
   var a = c.a,
     s = c.s,
     x = p % 64,
@@ -116,8 +123,8 @@ function plan(c, t, p, q) {
     for (j = min(x, X); j <= max(x, X); j++) {
       if (road(t) && i !== y && j !== X) continue;
       k = i * 64 + j;
-      h = a[k] % 100;
-      b = floor(a[k] / 100) % 10;
+      h = get(a, k) % 100;
+      b = floor(get(a, k) / 100) % 10;
       if (
         t === 85
           ? h < 8
@@ -130,10 +137,10 @@ function plan(c, t, p, q) {
         return { err: '位置无效 ' + j + ',' + i };
       if (
         t === 78 &&
-        (j === 63 || a[k + 1] % 100 !== 5) &&
-        (j === 0 || a[k - 1] % 100 !== 5) &&
-        a[k + 64] % 100 !== 5 &&
-        a[k - 64] % 100 !== 5
+        (j === 63 || get(a, k + 1) % 100 !== 5) &&
+        (j === 0 || get(a, k - 1) % 100 !== 5) &&
+        get(a, k + 64) % 100 !== 5 &&
+        get(a, k - 64) % 100 !== 5
       )
         return { err: '港口需紧邻海洋' };
       ids.push(k);
@@ -144,16 +151,17 @@ function plan(c, t, p, q) {
   return { ids: ids, cost: cost, t: t, err: cost > s.cash && s.mode !== 3 ? '余额不足' : '' };
 }
 function apply(c, p) {
-  if (p.err) return false;
+  if (!p || p.err || p.used || c.work) return false;
+  p.used = true;
   var s = c.s,
     a = c.a,
     old = [],
     t = p.t;
   for (var j = 0; j < p.ids.length; j++) {
     var i = p.ids[j],
-      b = floor(a[i] / 100) % 10;
-    old.push(a[i] % 1000);
-    a[i] = t === 86 ? 0 : b * 100 + (t === 85 ? b : t);
+      b = floor(get(a, i) / 100) % 10;
+    old.push(get(a, i) % 1000);
+    put(a, i, t === 86 ? 0 : b * 100 + (t === 85 ? b : t));
   }
   c.undo = { old: old, ids: p.ids, cost: p.cost, guide: s.guide };
   s.cash -= p.cost;
@@ -163,8 +171,8 @@ function apply(c, p) {
 }
 function undo(c) {
   var u = c.undo;
-  if (!u) return false;
-  for (var j = 0; j < u.ids.length; j++) c.a[u.ids[j]] = u.old[j];
+  if (!u || c.work) return false;
+  for (var j = 0; j < u.ids.length; j++) put(c.a, u.ids[j], u.old[j]);
   c.s.cash += u.cost;
   c.s.guide = u.guide;
   c.undo = null;
@@ -185,42 +193,72 @@ function near(i, k) {
           : i + 1;
 }
 // Each road component supplies only its own frontage. Upper digits are transient.
-function connect(c) {
-  var a = c.a,
+
+// Resume an interrupted flood fill from its cursor and stack. The caller
+// owns the timer, so hiding the page can stop work without losing progress.
+function step(c, budget) {
+  var w = c.work,
+    a = c.a,
     i,
     j,
     k,
-    q,
-    n = 0;
-  for (i = 0; i < 4096; i++) a[i] %= 1000;
-  for (i = 0; i < 4096; i++)
-    if (a[i] < 1000 && road(a[i] % 100)) {
-      n += 1000;
-      q = [i];
-      a[i] += n;
-      while (q.length) {
-        j = q.pop();
-        for (k = 0; k < 4; k++) {
-          var h = near(j, k);
-          if (a[h] < 1000 && a[h] % 100 >= 8) {
-            a[h] += n;
-            if (road(a[h] % 100)) q.push(h);
-          }
+    h,
+    v;
+  if (!w) {
+    w = c.work = { b: 0, active: [], at: 0, q: [], net: 0 };
+    c.dirty = true;
+  }
+  while (budget > 0) {
+    if (w.b < 64) {
+      var b = w.b++;
+      if (!grid.compact(a, b)) {
+        w.active.push(b);
+        for (j = 0; j < 64; j++) a[b][j] %= 1000;
+      }
+      budget -= 64;
+    } else if (w.q.length) {
+      i = w.q.pop();
+      for (k = 0; k < 4; k++) {
+        h = near(i, k);
+        v = get(a, h);
+        if (v < 1000 && v % 100 >= 8) {
+          put(a, h, v + w.net);
+          if (road(v % 100)) w.q.push(h);
         }
       }
+      budget -= 4;
+    } else if (w.at < w.active.length * 64) {
+      i = grid.position(w.active[w.at >> 6], w.at & 63);
+      w.at++;
+      v = get(a, i);
+      if (v < 1000 && road(v % 100)) {
+        w.net += 1000;
+        put(a, i, v + w.net);
+        w.q.push(i);
+      }
+      budget--;
+    } else {
+      c.blocks = w.active;
+      c.work = null;
+      c.dirty = false;
+      return true;
     }
-  c.dirty = false;
+  }
+  return false;
+}
+function connect(c) {
+  while (!step(c, 1024)) {}
 }
 function block(i) {
   return floor(i / 512) * 8 + floor((i % 64) / 8);
 }
 function supply(c, i, k) {
-  var n = floor(c.a[i] / 1000);
-  return n && c.net[3 * n + k] >= c.net[3 * n + 2] ? 100 : 0;
+  var n = floor(get(c.a, i) / 1000);
+  return n?clamp(100*c.net[3*n+k]/max(1,c.net[3*n+2])):0;
 }
 function value(c, i, l) {
   var b = c.z[block(i)],
-    t = c.a[i] % 100;
+    t = get(c.a, i) % 100;
   if (l === 1) return b[10];
   if (l === 2 || l === 3) return supply(c, i, l - 2);
   if (l === 4) return b[11];
@@ -252,12 +290,13 @@ function scan(c) {
     fees = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     bad = -1;
   for (i = 0; i < 64; i++) z.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  for (i = 0; i < 4096; i++) {
-    t = a[i] % 100;
+  for (var u = 0; u < c.blocks.length * 64; u++) {
+    i = grid.position(c.blocks[u >> 6], u & 63);
+    t = get(a, i) % 100;
     b = z[block(i)];
     if (t === 1) b[11]--;
     if (t < 8) continue;
-    n = floor(a[i] / 1000) * 3;
+    n = floor(get(a, i) / 1000) * 3;
     while (net.length <= n + 2) net.push(0, 0, 0);
     if (road(t)) {
       b[9] += ([12, 36, 95, 25][t - 8] * s.budget[6]) / 100;
@@ -280,19 +319,19 @@ function scan(c) {
   }
   c.net = net;
   c.z = z;
-  for (i = 0; i < 4096; i++) {
-    t = a[i] % 100;
+  for (var u = 0; u < c.blocks.length * 64; u++) {
+    i = grid.position(c.blocks[u >> 6], u & 63);
+    t = get(a, i) % 100;
     if (t < 12) continue;
-    if (!supply(c, i, 0) || !supply(c, i, 1)) {
-      bad = i;
-      continue;
-    }
+    var service=min(supply(c,i,0),supply(c,i,1))
+    if(service<100)bad=i
+    if(!service)continue
     b = z[block(i)];
     g = group(t);
     l = (t % 5) + 1;
     if (t < 30) {
       k = level(t);
-      var units = k * (k + 3);
+      var units = floor(k*(k+3)*service/100);
       if (t < 18) {
         cap += units;
         b[0] += units;
@@ -305,15 +344,15 @@ function scan(c) {
         b[1] += units;
       }
     } else if (g >= 9) {
-      special += l * (t === 76 && floor(a[i] / 100) % 10 === 7 ? 50 : 16);
-      b[1] += l * 8;
-      jobs += l * 8;
+      l=l*service/100;special += l * (t === 76 && floor(get(a, i) / 100) % 10 === 7 ? 50 : 16);
+      b[1] += floor(l*8);
+      jobs += floor(l*8);
     } else if (g >= 2) {
       var r = 3 + 2 * l;
       for (j = 0; j < 64; j++) {
         var dist =
           Math.abs((i % 64) - ((j % 8) * 8 + 4)) + Math.abs(floor(i / 64) - (floor(j / 8) * 8 + 4));
-        if (dist <= r || j === block(i)) z[j][g] += (l * 70 * s.budget[g]) / 100;
+        if (dist <= r || j === block(i)) z[j][g] += (l * 70 * s.budget[g]*service) / 10000;
       }
     }
   }
@@ -362,7 +401,7 @@ function scan(c) {
       floor((min(shops, 10 + s.pop * 0.65) * ratio * s.tax[1]) / 7),
       floor((ind * ratio * s.tax[2]) / 8),
       floor(special * (0.25 + ratio)),
-      s.pop < 50 ? 12 : 0,
+      s.pop < 50 && s.day < 30 ? 12 : 0,
     ];
   var pay = min(s.loan, 80),
     interest = Math.ceil(s.loan * 0.01),
@@ -406,22 +445,27 @@ function event(c) {
     var i = rand(s) * 4;
     for (var j = 0; j < 4096; j++) {
       i = (i + 1) % 4096;
-      var t = c.a[i] % 100;
+      var t = get(c.a, i) % 100;
       if (e === 4 ? t >= 30 && t < 40 : t >= 12 && t < 30) break;
     }
     if (j === 4096) return;
     if (e === 3) s.pop = floor(s.pop * 0.9);
     else if (e === 4) {
-      c.a[i] = (floor(c.a[i] / 100) % 10) * 101;
+      put(c.a, i, (floor(get(c.a, i) / 100) % 10) * 101);
       c.dirty = true;
-    } else c.a[i] -= min(level(t), s.harm);
-    s.cash -= s.harm * 60;
+    } else put(c.a, i, get(c.a, i) - min(level(t), s.harm));
+    s.damage=s.harm*60; s.cash -= s.damage;
     msg += ' ' + (i % 64) + ',' + floor(i / 64);
     s.alert = i;
+    s.alertUntil = s.day + 3;
+    s.disaster = e;
   } else if (e < 7) s.boom = -12 * s.harm;
   else if (e === 8) s.pop = min(m.cap, s.pop + 24);
   else if (e === 12) s.boom = 24;
   else s.cash += e * 32;
+  if (!s.locations) s.locations = [];
+  s.locations.unshift(e < 5 ? i : -1);
+  if (s.locations.length > 5) s.locations.pop();
   s.log.unshift(s.day + '日 ' + msg);
   if (s.log.length > 5) s.log.pop();
 }
@@ -431,30 +475,34 @@ function tick(c) {
   if (!c.m || c.dirty) scan(c);
   var m = c.m;
   c.undo = null;
-  s.day++;
+  s.day++;s.damage=0;
   s.mood = m.mood;
   s.cash += m.balance;
-  s.loan -= m.pay;
+  s.loan -= m.pay;var opening=s.cash-m.balance;
   var prev = s.pop,
     target = min(m.cap, Math.ceil(m.jobs * (1.25 + m.mood / 100)) + 10);
-  if (m.mood < 35) target = max(10, floor(s.pop * 0.85));
-  s.pop = max(0, s.pop + max(-15, min(10 - 2 * s.d, target - s.pop)));
-  if (s.pop > m.cap && s.pop < 15) s.pop = m.cap;
+  if (m.mood < 35) target = min(m.cap, max(10, floor(s.pop * 0.85)));
+  s.pop = min(m.cap, max(0, s.pop + max(-15, min(10 - 2 * s.d, target - s.pop))));
+
   if (s.guide === 6 && m.inc[0]) s.guide = 0;
   s.rank = max(s.rank, min(6, floor(Math.sqrt(s.pop / 40)), s.mood >= 45 && m.balance >= 0 ? 6 : 1));
-  for (var i = s.day % 3; i < 4096; i += 3) {
-    var t = a[i] % 100;
+  for (var u = 0; u < c.blocks.length * 64; u++) {
+    var i = grid.position(c.blocks[u >> 6], u & 63);
+    if (i % 3 !== s.day % 3) continue;
+    var t = get(a, i) % 100;
     if (t < 12 || t >= 30) continue;
     var l = level(t),
       d = m.demand[floor((t - 12) / 6)],
-      good = supply(c, i, 0) && supply(c, i, 1) && value(c, i, 11) > 28;
-    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) a[i]++;
-    else if (l && (!good || !d) && rand(s) < 220) a[i]--;
+      good = supply(c, i, 0)>=95 && supply(c, i, 1)>=95 && value(c, i, 11) > 28;
+    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) put(a, i, get(a, i) + 1);
+    else if (l && (!good || !d) && rand(s) < 220) put(a, i, get(a, i) - 1);
   }
+  if (s.day % 30 === 0) s.boom = ((rand(s) % 11) - 5) * (1 + s.d);
   s.boom += s.boom > 0 ? -1 : s.boom < 0 ? 1 : 0;
-  event(c);
+  event(c);s.lastNet=s.cash-opening;
   if (
     s.mode === 2 &&
+    m.cap >= 80 &&
     s.day > 3 &&
     s.pop >= 80 &&
     [!s.loan && s.cash >= 1000, m.poll < 15, m.traffic < 30, s.pop >= 600][s.goal]
@@ -463,7 +511,7 @@ function tick(c) {
   s.hist.push([
     s.pop,
     m.balance + m.expense,
-    m.expense,
+    m.expense+s.damage,
     m.demand[0],
     m.demand[1],
     m.demand[2],
@@ -471,11 +519,19 @@ function tick(c) {
     s.mood,
     m.cover[2],
     s.pop - prev,
+    m.cover[3],
+    m.cover[4],
+    m.cover[5],
+    m.cover[6],
+    m.cover[7],
+    m.cover[8],
   ]);
   if (s.hist.length > 16) s.hist.shift();
   scan(c);
 }
 export default {
+  step: step,
+  get: get,
   create: create,
   plan: plan,
   apply: apply,
