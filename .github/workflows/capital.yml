@@ -32,12 +32,17 @@ jobs:
           ref: b824770879f8ab6873d038e455a6235252c751c6
           path: simulator
           persist-credentials: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capital-build
+          path: dist/
       - name: Test unsigned APP on both square displays
         run: |
           npm install --prefix "$RUNNER_TEMP/sim" --ignore-scripts --no-audit jszip@3.10.1
           python3 -m pip install playwright==1.51.0
           CHROME_BIN="$(which google-chrome)" python3 capital/tools/watch.py simulator "$RUNNER_TEMP/sim/node_modules/jszip/dist/jszip.min.js"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: simulator-preview
           path: out/*.png
