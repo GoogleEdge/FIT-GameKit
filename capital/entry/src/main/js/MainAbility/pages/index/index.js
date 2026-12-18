@@ -150,41 +150,7 @@ function menu1(ui,title,hint){
  return [title,hint]
 }
 function menu2(ui,title,hint){
- var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
- if(page==='orders'){
- title='挂单 · 点撤销';hint='成交按价格和流动性结算'
- for(i=0;i<w.orders.length;i++){x=w.orders[i];add(E.name(w,x.i),orders[x.type]+x.q,'cancel',i)}
- if(!w.orders.length)add('暂无挂单')
- link('交易复盘','log')
- }else if(page==='portfolio'){
- title='我的组合';link('持仓明细','positions',String(w.pos.length));link('收益风险','risk');link('净值曲线','nav');link('账户划转','transfer');link('交易复盘','log')
- for(i=0;i<5;i++)add(banks[i],num(E.balance(w,i)))
- }else if(page==='positions'){
- title='持仓 · 点平仓'
- for(i=0;i<w.pos.length;i++){p=w.pos[i];add(E.name(w,p.i)+' '+p.q,num(E.pnl(w,p)),'close',i,color(E.pnl(w,p)))}
- if(!w.pos.length)add('暂无持仓')
- link('收益与风险','risk')
- link('交易复盘','log')
- link('账户划转','transfer')
- }else if(page==='log'){
- title='最近交易'
- for(i=w.log.length-1;i>=0;i--){x=w.log[i];add(x[1],num(x[2]))}
- }else if(page==='risk'){
- title='收益与风险';var un=0,ex=0,m=0,sum=0,sq=0,n=w.nav.length-1
- for(i=0;i<w.pos.length;i++){p=w.pos[i];un+=E.pnl(w,p);ex+=Math.abs(p.q)*E.quote(w,p);if(p.b>1)m+=p.margin}
- for(i=1;i<=n;i++){x=w.nav[i]/w.nav[i-1]-1;sum+=x;sq+=x*x}
- add('交易已实现',num(w.real));add('浮动盈亏',num(un));add('总敞口',num(ex));add('保证金占比',pct(m*100/v));add('最大回撤',pct(w.dd));add('夏普 '+n+'日',n>1&&sq*n>sum*sum?num(sum/Math.sqrt(sq*n-sum*sum)*Math.sqrt(365)):'--')
- add('累计手续费',num(w.fees));add('风险助手',ex>v*1.5?'降低杠杆':w.dd>20?'回撤偏高':'关注分散')
- }else if(page==='bank'||page==='transfer'){
- title=page==='bank'?'银行信用':'资金划转';hint='现金 '+num(w.cash[0])+'   存款 '+num(w.cash[4])
- set('金额',amount,'amount')
- if(page==='bank'){
- link('存取与转账','transfer');add('个人借款',E.credit(w)+' 分','loan',1);add('抵押借款',num(w.pledge),'loan',2);add('偿还债务',num(w.debt),'loan',0);add('存款年息',pct(w.c[0].rate));add('贷款年息',pct(w.c[0].rate+5))
- }else{set('转出',banks[from],'from');set('转入',banks[to],'to');add('可用',num(w.cash[from]));add('确认划转','执行','move')}
- }
- else return menu3(ui,title,hint)
-
- return [title,hint]
+ return analytics.accounts(page,title,hint,w,E,orders,banks,amount,from,to,add,link,set,color)||menu3(ui,title,hint)
 }
 function menu3(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
