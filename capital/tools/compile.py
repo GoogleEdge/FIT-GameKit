@@ -12,7 +12,17 @@ with TemporaryDirectory() as work:
  # Local variable shortening only. Preserve public names, HML bindings and ES5 output.
  for path in js.rglob('*.js'):
   if path.name=='app.js':continue
-  result=subprocess.check_output(['node',str(tools),str(path),'--module','--mangle','--compress','passes=1,arrows=false,unsafe=false','--ecma','5','--format','beautify=true,indent_level=0,ecma=5'])
+  result=subprocess.check_output(['node',str(tools),str(path),'--module','--mangle','--compress','passes=1,arrows=false,unsafe=false,conditionals=false,sequences=false,if_return=false,join_vars=false,inline=false','--ecma','5','--format','beautify=true,indent_level=1,ecma=5'])
+  import re
+  for stage,source in [('raw',path.read_text()),('min',result.decode())]:
+   probe=Path(work)/'probe.js'
+   probe.write_text(re.sub(r'^import .*$', '', source.replace('export default','var _result='),flags=re.M))
+   if subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(probe)]).returncode:
+    print('Parser issue',stage,path.name,flush=True)
+    if stage=='raw':
+     for chunk in re.split(r'(?=^function )',probe.read_text(),flags=re.M):
+      probe.write_text(chunk)
+      if subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(probe)]).returncode: print('suspect',chunk[:60],flush=True)
   path.write_bytes(result)
   print(path.name,len(result),flush=True)
  subprocess.run(['ohpm','install','--all'],cwd=game,check=True)

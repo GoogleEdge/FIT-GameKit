@@ -1,5 +1,5 @@
-var E
 import vault from '../../common/vault.js'
+var E
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
 var hiddenAt=0
 var slots=['...','...','...'],id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
@@ -125,13 +125,8 @@ function plot(ui){
  ui.line=!style||page==='nav';ui.bars=bars;ui.hint=n?'低 '+num(lo)+'    高 '+num(hi):'推进时间以积累行情'
  ui.styleName=page==='nav'?'日净值':['折线','K 线','成交量'][style];ui.interval=span+(page==='nav'?' 日':' 时段')
 }
-function draw(ui){
- var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
- items=[]
- ui.chart=page==='chart'||page==='nav'
- ui.bg=theme?'#10141a':'#050d18';ui.panel=theme?'#252b32':'#102238';ui.accent=theme?'#ffcb72':'#6bf2cf'
- ui.rh=dense?15:18;ui.font=dense?16:18
- ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
+function menu0(ui,title,hint){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='slots'){
  for(i=0;i<3;i++)add('世界 0'+(i+1),slots[i],'slot',i+1)
  link('玩法入门','help');link('金融词典','dict')
@@ -151,7 +146,14 @@ function draw(ui){
  link('生涯档案','record');link('操作指南','help');link('金融词典','dict')
  if(w.mode===3)link('沙盒工具','sandbox')
  if(backlog)link('离线结算','catchup')
- }else if(page==='market'){
+ }
+ else return menu1(ui,title,hint)
+
+ return [title,hint]
+}
+function menu1(ui,title,hint){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
+ if(page==='market'){
  title=fav?'自选行情':'金融市场';hint='点行情查看 · 右上角控制时间'
  set('市场分类',filter?types[filter-1]:'全部','filter');set('筛选',['全部','低估','上涨','交易中'][screen],'screen')
  for(i=0;i<48;i++){
@@ -180,7 +182,14 @@ function draw(ui){
  title='订单预览';x=E.risk(w,o);hint=o.close?'平仓 · 可能分批':'杠杆或做空有强平风险'
  add(E.name(w,o.i),orders[o.type]);add((o.short?'卖出':'买入')+o.q,contracts[o.k]);add('预计成交价',num(x.price));add('费用 / 首批',num(x.fee));add('确认委托',o.close?'平仓':num(x.cost),'send')
  add('本批数量',x.n);add('杠杆',o.l+'x');add('余量','持续挂单')
- }else if(page==='orders'){
+ }
+ else return menu2(ui,title,hint)
+
+ return [title,hint]
+}
+function menu2(ui,title,hint){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
+ if(page==='orders'){
  title='挂单 · 点撤销';hint='成交按价格和流动性结算'
  for(i=0;i<w.orders.length;i++){x=w.orders[i];add(E.name(w,x.i),orders[x.type]+x.q,'cancel',i)}
  if(!w.orders.length)add('暂无挂单')
@@ -207,7 +216,14 @@ function draw(ui){
  if(page==='bank'){
  link('存取与转账','transfer');add('个人借款',E.credit(w)+' 分','loan',1);add('抵押借款',num(w.pledge),'loan',2);add('偿还债务',num(w.debt),'loan',0);add('存款年息',pct(w.c[0].rate));add('贷款年息',pct(w.c[0].rate+5))
  }else{set('转出',banks[from],'from');set('转入',banks[to],'to');add('可用',num(w.cash[from]));add('确认划转','执行','move')}
- }else if(page==='news'){
+ }
+ else return menu3(ui,title,hint)
+
+ return [title,hint]
+}
+function menu3(ui,title,hint){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
+ if(page==='news'){
  title='财经研究';hint='下次政策与事件 '+day(w.t+28-w.t%28)
  link('当前标的','research',E.name(w,s));link('经济日历','calendar');link('资产档案','past')
  for(i=0;i<3;i++){c=w.c[i];add(countries[i],'利率 '+pct(c.rate));add('增长 / 预期',num(c.g)+'/'+num(c.exp));add(['科技','工业','消费'][i]+'景气',num(w.industry[i]))}
@@ -232,7 +248,12 @@ function draw(ui){
  add('历史回测',w.h.length+' 样本','test')
  if(selected<0)add('启用策略','确认','enable')
  else add('移除策略','保留持仓','remove')
- }else if(page==='settings'||page==='sandbox'){
+ }else return menu4(ui,title,hint)
+ return [title,hint]
+}
+function menu4(ui,title,hint){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
+ if(page==='settings'||page==='sandbox'){
  title=page==='settings'?'偏好设置':'沙盒工具'
  if(page==='settings'){
  set('主题',theme?'琥珀':'薄荷','theme');set('每页行数',dense?6:5,'dense');set('上涨颜色',reverse?'红':'绿','reverse');set('性能',['节能','均衡','高性能'][perf],'perf');set('离线模拟',w.offline?'开启':'关闭','offline');set('事件暂停',auto?'开启':'关闭','auto');set('首页首项',landing?'组合':'市场','landing')
@@ -268,6 +289,18 @@ function draw(ui){
  }else if(page==='dict'){
  title='金融词典';add('净值','资产减债');add('敞口','持仓市值');add('滑点','成交偏差');add('回撤','距峰值跌幅');add('强平','保证金不足');add('OCO','二选一');add('基点 bp','0.01%');add('夏普','风险调整收益')
  }else if(ui.chart)title=page==='nav'?'净值历史':E.name(w,s)
+
+ return [title,hint]
+}
+function draw(ui){
+ var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
+ items=[]
+ ui.chart=page==='chart'||page==='nav'
+ ui.bg=theme?'#10141a':'#050d18';ui.panel=theme?'#252b32':'#102238';ui.accent=theme?'#ffcb72':'#6bf2cf'
+ ui.rh=dense?15:18;ui.font=dense?16:18
+ ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
+ var labels=menu0(ui,title,hint)
+ title=labels[0];hint=labels[1]
  var size=dense?6:5
  if(offset>=items.length)offset=0
  ui.title=title;ui.hint=msg||hint;msg=''
