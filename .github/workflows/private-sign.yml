@@ -1,40 +1,101 @@
-name: Private device signing
-on: workflow_dispatch
+name: FIT 4 debug signing
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'games/pocket-city/**'
+      - 'kit/**'
+      - 'scripts/**'
+      - 'tools/sign/fit4.py'
+      - 'tools/sign/sdk.sha256'
+      - '.github/workflows/private-sign.yml'
+
 permissions:
   contents: read
 jobs:
-  sign:
-    if: github.event.repository.private && github.ref == 'refs/heads/main'
-    environment: fit4-device
-    runs-on: ubuntu-latest
+  prepare:
+    if: github.repository == 'GoogleEdge/FIT-GameKit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          node-version: 22
-      - run: |
-          python3 -m pip install Pillow==11.3.0
-          python3 scripts/art.py
-          cp kit/grid.js kit/vault.js games/pocket-city/entry/src/main/js/MainAbility/common/
-          npm ci --ignore-scripts --prefix tools/sign
-      - uses: ErBWs/setup-ohos@v2
+          persist-credentials: false
+      - id: version
+        run: echo "name=$(jq -r .app.version.name games/pocket-city/entry/src/main/config.json)" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.name != '0.2.0'
+        uses: ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721
         with:
           version: 6.1.1.280
-      - run: |
-          python3 scripts/compile.py
-          python3 scripts/clean_config_in_app.py out/PocketCity.app
-          python3 scripts/pack.py
-      - env:
-          PC_KEY_PEM: ${{ secrets.PC_KEY_PEM }}
-          PC_PROFILE: ${{ secrets.PC_PROFILE }}
+      - name: Collect SDK tools and unsigned Lite HAP
+        shell: bash
         run: |
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/pc.p7b"' EXIT
-          printf '%s' "$PC_PROFILE" | base64 -d > "$RUNNER_TEMP/pc.p7b"
-          node tools/sign/sign.mjs dist/PocketCity-unsigned.app "$RUNNER_TEMP/pc.p7b" PocketCity.hap
-          unzip -t PocketCity.hap
-      - uses: actions/upload-artifact@v4
+          set -euo pipefail
+          mkdir stage
+          if [[ "$(jq -r .app.version.name games/pocket-city/entry/src/main/config.json)" = 0.2.0 ]]; then
+            curl --fail -sSL --retry 3 https://github.com/GoogleEdge/FIT-GameKit/releases/download/city-0.2.0-dev.5/PocketCity-unsigned.zip -o original.zip
+            echo 'fcc2f13b382a46dc17099d441d215c6db757af6397bde68e8f34dda41d5db054  original.zip' | sha256sum -c
+            unzip -p original.zip PocketCity-unsigned.hap > stage/PocketCity-unsigned.hap
+          else
+            python3 -m pip install Pillow==11.3.0
+            python3 scripts/art.py
+            cp kit/{grid,vault}.js games/pocket-city/entry/src/main/js/MainAbility/common/
+            node scripts/check.cjs
+            python3 scripts/compile.py
+            python3 scripts/clean_config_in_app.py out/PocketCity.app
+            python3 scripts/pack.py
+            cp dist/PocketCity-unsigned.hap stage/
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: private-fit4
-          path: PocketCity.hap
+          name: sdk-input
+          path: stage/PocketCity-unsigned.hap
           retention-days: 1
+          if-no-files-found: error
+  sign:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sdk-input
+      - name: Check tools and inputs on clean runner
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I -c 'import cryptography' || sudo apt-get install -y python3-cryptography
+          mkdir -p isolated/tools
+          mv PocketCity-unsigned.hap isolated/
+          cd isolated
+          base=https://github.com/ErBWs/ohos-sdk/releases/download/6.1.1.280/ohos-sdk-linux-amd64.tar.gz
+          for part in aa ab; do curl -fsSL --retry 3 "$base.$part" -o "$part"; done
+          cat aa ab > sdk.tgz
+          echo '3d37eb5a3a81358a9731c35265f4f29d8ecf1028b0bbbb777f2928cd6990aa83  sdk.tgz' | sha256sum -c
+          root=command-line-tools/sdk/default/openharmony
+          tar -xzf sdk.tgz "$root/js/build-tools/binary-tools" "$root/toolchains/lib/hap-sign-tool.jar" "$root/toolchains/lib/app_packing_tool.jar"
+          cp "$root"/js/build-tools/binary-tools/*.jar "$root"/toolchains/lib/{app_packing_tool,hap-sign-tool}.jar tools/
+          sha256sum -c ../tools/sign/sdk.sha256
+      - name: Check device profile, sign BIN, verify CMS and seal HAP
+        working-directory: isolated
+        env:
+          SIGN_CERT_BASE64: ${{ secrets.SIGN_CERT_BASE64 }}
+          SIGN_PROFILE_BASE64: ${{ secrets.SIGN_PROFILE_BASE64 }}
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          SIGN_STORE_PASSWORD: ${{ secrets.SIGN_STORE_PASSWORD }}
+          SIGN_KEY_PASSWORD: ${{ secrets.SIGN_KEY_PASSWORD }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
+        run: |
+          set +x
+          umask 077
+          /usr/bin/python3 -I ../tools/sign/fit4.py seal PocketCity-unsigned.hap PocketCity-signed.enc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fit4-encrypted
+          path: isolated/PocketCity-signed.enc
+          retention-days: 1
+          if-no-files-found: error
