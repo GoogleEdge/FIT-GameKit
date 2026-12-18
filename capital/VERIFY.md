@@ -11,3 +11,15 @@ Node 回归脚本位于 tools/check.cjs。四组不同模式和难度的同种�
 ## 待验证
 
 DevEco 模拟器和真机均未测试。需确认固件、实际 API 与堆、应用层引擎访问、中文和符号字体、边缘触控、进出后台、低存储、突然断电、连续回测、功耗、真实签名安装和升级保档。hmlwsim 是网页模拟器，不验证这些能力。公开预览不构成真机验收。
+
+## SDK 与网页模拟
+
+[构建 50412766921](https://github.com/GoogleEdge/FIT-GameKit/actions/runs/50412766921) 在 CLT 6.1.1.280 下构建了 FA debug APP 和 HAP，SDK JerryScript 独立解析 app.js 29,544 字节和 index.js 36,244 字节。实际包验证 API 10、bundleName、module.package、图标与内部 pack.info。早期 53,502 字节的单页方案未通过解析。逻辑按应用层和页面层拆分，所有发布候选都需重新通过解析与模拟器。数值为该次构建记录，最终版本见 [Capital CI](https://github.com/GoogleEdge/FIT-GameKit/actions/workflows/capital.yml)。
+
+hmlwsim 加载未签名 APP，在 336×396、408×480 均执行了创建、买入、查看持仓、退出、读回持仓、推进和 K 线切换。两种尺寸均核对屏幕边界。主机另测 16 种模式和难度组合、途中触发止损后反弹、限价等待、止损限价激活、跨品种拆股和期现双腿进出。
+
+签名仅在私有环境对下载的未签名 HAP 进行。sign_local.py 使用 Python cryptography 构造 Lite BIN 与 ECDSA CMS，复用仓库 fit4.verify 比对可信根、Profile、设备绑定、证书、公钥、分块摘要与全部内嵌文件。该签名路径没有运行华为 Java 签名器，最终安装兼容性须实机确认。
+
+## 范围
+
+当前版本提供单账户组、六小时离散报价、单标的历史与模板化研究。自定义挑战可选目标收益，个人档案仅保留槽内峰值。策略仅支持一条复合条件和单一动作。预设、经济结构和公司报表均为简化版本，未实现跨槽排行榜、完整历史报表、任意字段组合、逐分片增量写入、振动及交互式分步教学。

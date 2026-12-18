@@ -29,3 +29,7 @@ python3 capital/tools/pack.py
 [金融规则与存档](MODEL.md) · [验证记录](VERIFY.md)
 
 原创代码及图标沿用根 MIT 许可。工程骨架、配置清洗沿用 lite-watch-starter，见 [Starter-LICENSE](../docs/Starter-LICENSE)。hmlwsim、JSZip、Playwright、Pillow 仅用于构建验证，未打入游戏。未分发华为 SDK 或第三方行情。
+
+### 本地签名
+
+私有工作区中安装cryptography 50 及 OpenSSL 3。安全注入 SIGN_CERT_BASE64（PEM 链）、SIGN_KEYSTORE_BASE64（P12）和 SIGN_STORE_PASSWORD。执行 python3 -I capital/tools/sign_local.py dist/Capital-unsigned.hap /private/profile.p7b /private/Capital-signed.hap 。输出必须在公开仓库之外，使用前核对身份及打包结果。脚本拒绝覆盖已有文件。
