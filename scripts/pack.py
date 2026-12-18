@@ -49,3 +49,7 @@ with zipfile.ZipFile(target) as z:
   with Image.open(io.BytesIO(z.read(f'assets/js/MainAbility/common/setup/s{i}.png'))) as im:
    assert im.size==(32,32)
    im.verify()
+ for i in range(6):
+  with Image.open(io.BytesIO(z.read(f'assets/js/MainAbility/common/setup/n{i}.png'))) as im:
+   assert im.size==(32,32)
+   im.verify()

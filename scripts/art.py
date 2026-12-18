@@ -194,3 +194,18 @@ for i,paths in enumerate([
   for x,y in [(10,10),(22,22),(10,22),(22,10),(16,16)]:d.ellipse((4*x-7,4*y-7,4*x+7,4*y+7),fill=ink)
  for path in paths:d.line([v*4 for v in path],ink,9,joint='curve')
  im.resize((32,32),Image.Resampling.LANCZOS).save(setup/f's{i}.png')
+
+# Small navigation symbols, rendered once at build time.
+for i,paths in enumerate([
+ [[5,4,22,4,28,10,28,28,5,28,5,4],[11,4,11,12,21,12,21,4],[10,28,10,19,23,19,23,28]],
+ [[4,28,6,20,22,4,28,10,12,26,4,28],[18,8,24,14],[17,28,29,28]],
+ [[11,10,28,10,28,28,11,28,11,10],[7,22,4,22,4,4,21,4,21,6]],
+ [[4,8,28,8],[12,8,12,4,20,4,20,8],[7,8,9,28,23,28,25,8],[13,13,14,23],[19,13,18,23]],
+ [[4,9,28,9],[4,22,28,22],[12,4,12,14],[21,17,21,27]],
+ [[3,8,12,4,20,8,29,4,29,24,20,28,12,24,3,28,3,8],[12,4,12,24],[20,8,20,28]]
+]):
+ im=Image.new('RGBA',(128,128))
+ d=ImageDraw.Draw(im)
+ for path in paths:
+  d.line([v*4 for v in path],['#69efcd','#85c3ff','#ffce82','#ff9088','#69efcd','#86c3ff'][i],9,joint='curve')
+ im.resize((32,32),Image.Resampling.LANCZOS).save(setup/f'n{i}.png')
