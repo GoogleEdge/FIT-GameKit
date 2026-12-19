@@ -211,7 +211,7 @@ function paint(v) {
       y = 69 + floor(i / 2) * 131;
       var a = 'c' + j;
       pic(29, x, y, 154, 124, a);
-      pic('t/' + j, x + 48, y + 7, 58, 58, a);
+      pic('t/c' + j, x + 48, y + 7, 58, 58, a);
       text(sim.names[j], x, y + 66, 154, 27, a, 18);
       text(
         (s.fav && s.fav.indexOf(j) >= 0 ? '★ ' : '') +
@@ -374,7 +374,8 @@ function draw(v, msg) {
   v.map = true;
   if (v.rows.length) v.rows = [];
   var changed = false,
-    old = v.tiles,
+    flat = mini || layer > 0,
+    old = flat ? v.cells : v.tiles,
     r = dims(),
     a = [],
     s = c.s,
@@ -384,7 +385,8 @@ function draw(v, msg) {
   v.gh = v.size * r[1];
   v.gx = floor((v.w - v.gridWidth) / 2);
   v.gy = px(55);
-  v.inner = v.size - (anchor >= 0 || selected >= 0 ? 4 : 0);
+  if (flat && v.tiles.length) v.tiles = [];
+  if (!flat && v.cells.length) v.cells = [];
   for (var j = 0; j < r[0] * r[1]; j++) {
     var i = index(j, r),
       t = sim.get(c.a, i) % 100,
@@ -411,26 +413,23 @@ function draw(v, msg) {
         (id === 3 || id === 5 || id === 12 || id === 18 || id === 24 || id >= 85)
       )
         id += 100;
-      pic = '/common/t/' + id + '.png';
-      if (
-        quality &&
-        !slow &&
-        phase % 2 &&
-        (t === 3 || t === 5 || (t >= 8 && t <= 11) || t === 12 || i === s.alert)
-      )
-        color = '#fff1a4';
+      pic = '/common/t/c' + id + '.png';
+      color = mark(t);
     }
     if (i === anchor || i === selected || (proposal && !proposal.err && proposal.ids.indexOf(i) >= 0)) {
       color = '#ffce55';
-      if (proposal && !proposal.err) pic = '/common/t/' + (tool >= 85 ? 0 : tool) + '.png';
+      if (proposal && !proposal.err) pic = '/common/t/c' + (tool >= 85 ? 0 : tool) + '.png';
     }
-    if (old[j] && old[j].color === color && old[j].pic === pic) a.push(old[j]);
+    if (old[j] && old[j].color === color && old[j].src === pic) a.push(old[j]);
     else {
       changed = true;
-      a.push({ color: color, pic: pic });
+      a.push({ color: color, src: pic, edge: color === '#ffce55' ? px(2) : 0 });
     }
   }
-  if (changed || a.length !== old.length) v.tiles = a;
+  if (changed || a.length !== old.length) {
+    if (flat) v.cells = a;
+    else v.tiles = a;
+  }
   v.title = (s.mode === 3 ? '无限' : s.cash) + '  /  ' + s.pop + '人';
   v.badge = 'D' + s.day + ' ' + ['停', '1×', '2×', '4×'][rate];
   v.hint =
@@ -452,6 +451,7 @@ function menu(v, id, title, items, pg) {
   page = pg || 0;
   v.map = false;
   v.tiles = [];
+  v.cells = [];
   v.title = title;
   v.badge = '';
   v.rows = items.slice(page * 5, page * 5 + 5);
@@ -707,7 +707,7 @@ export default {
     hint: '',
     size: 42,
     gridWidth: 336,
-    inner: 41,
+    cells: [],
   },
   hold: function (a) {
     if (busy || view !== 'catalog' || a.charAt(0) !== 'c') return;
@@ -902,6 +902,7 @@ export default {
     this.labels = [];
     slots = ids = drag = null;
     this.tiles = [];
+    this.cells = [];
     this.rows = [];
   },
   start: function (e) {

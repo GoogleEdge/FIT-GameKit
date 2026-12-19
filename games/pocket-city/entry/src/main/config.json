@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.googleedge.pocketcity",
     "version": {
-      "code": 10005,
-      "name": "0.3.2"
+      "code": 10006,
+      "name": "0.3.3"
     },
     "vendor": "GoogleEdge"
   },

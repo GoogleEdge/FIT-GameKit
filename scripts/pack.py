@@ -16,10 +16,12 @@ with zipfile.ZipFile(target) as z:
  import io
  expected=set(range(101))|set(range(200,301))|set(range(310,315))|set(range(185,201))|{103,105,112,118,124}
  for t in expected:
-  data=z.read(f'assets/js/MainAbility/common/t/{t}.png')
+  data=z.read(f'assets/js/MainAbility/common/t/c{t}.png')
   with Image.open(io.BytesIO(data)) as img:
-   assert img.size==(48,48)
-   img.verify()
+   assert img.size==(48,48) and img.mode=='RGBA'
+   raw=z.read(f'assets/js/MainAbility/common/t/c{t}.png.bin')
+   assert raw==bytes.fromhex('0001000030003000')+img.tobytes('raw','BGRA')
+
  assert cfg['app']['version']==json.loads(Path('games/pocket-city/entry/src/main/config.json').read_text())['app']['version']
  print(len(expected),'verified tiles')
  js=z.read('assets/js/MainAbility/pages/index/index.js')
@@ -53,3 +55,7 @@ with zipfile.ZipFile(target) as z:
   with Image.open(io.BytesIO(z.read(f'assets/js/MainAbility/common/setup/n{i}.png'))) as im:
    assert im.size==(32,32)
    im.verify()
+
+# Keep the SDK APP for the simulator, and use the proven default entry for signing.
+from fit4_pack import build_fit4
+build_fit4(app, target)

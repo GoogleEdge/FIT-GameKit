@@ -8,10 +8,6 @@
 .grid {
   flex-wrap: wrap;
 }
-.tile {
-  align-items: center;
-  justify-content: center;
-}
 .label {
   text-align: center;
 }

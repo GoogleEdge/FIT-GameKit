@@ -60,6 +60,12 @@ def test(browser,width,height):
     go(310,194,'preview')
     expect('花费 96')
     go(55,363,'confirm');expect('9404')
+    click(183,194);expect('道路');snap('selected')
+    from PIL import Image
+    # The centre of a selected road must still have an asphalt texture.
+    with Image.open(f'out/{width}-selected.png') as photo:
+        rgb=photo.convert('RGB')
+        assert sum(max(rgb.getpixel((x,204)))<160 for x in range(175,203))>16
     go(167,364,'tools')
     go(165,266,'layers');expect('拥堵')
     go(34,36,'back')

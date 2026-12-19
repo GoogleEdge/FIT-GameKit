@@ -130,10 +130,10 @@ for t in range(101):
   poly('e1ecee',10,42,22,15,25,15,36,42,29,42,24,26,18,42)
   rect('ececd7',22,1,2,19);box(14,21,16,7,'527995','f19a53')
  if t==17:im.resize((48,48),Image.Resampling.LANCZOS).save(root/'resources/base/media/icon.png')
- im.resize((48,48),Image.Resampling.LANCZOS).save(out/(str(t)+'.png'),optimize=True)
+ im.resize((48,48),Image.Resampling.LANCZOS).save(out/('c'+str(t)+'.png'),optimize=True)
 # Animation variants and a separate night palette, no runtime pixel transforms.
 for t in [3,5,12,18,24]+list(range(85,101)):
- im=Image.open(out/f'{t}.png').convert('RGB')
+ im=Image.open(out/f'c{t}.png').convert('RGB')
  d=ImageDraw.Draw(im)
  if t>=85:
   d.rounded_rectangle((19,20,29,25),2,fill='#f6bd53')
@@ -142,15 +142,15 @@ for t in [3,5,12,18,24]+list(range(85,101)):
   for i in range(3):d.line((3+i*12,12+i*9,12+i*12,12+i*9),fill='#afedec',width=2)
  else:
   d.line((16,36,16,10,36,10,36,21),fill='#ffcc52',width=3)
- im.save(out/f'{t+100}.png',optimize=True)
+ im.save(out/f'c{t+100}.png',optimize=True)
 for t in range(101):
- im=Image.open(out/f'{t}.png').convert('RGB')
+ im=Image.open(out/f'c{t}.png').convert('RGB')
  im=im.point([int(v*f) for f in (.43,.52,.73) for v in range(256)])
  d=ImageDraw.Draw(im)
  if 12<t<85 and t not in (18,24) and not 65<=t<70:
   for x in (10,15,25):d.rectangle((x,32,x+2,34),fill='#ffdf84')
  if t>=85:d.ellipse((12,12,15,15),fill='#f8dc98')
- im.save(out/f'{t+200}.png',optimize=True)
+ im.save(out/f'c{t+200}.png',optimize=True)
 print('Max visible tiles 108, decoded RGBA estimate',108*48*48*4)
 
 for e in range(5):
@@ -166,7 +166,13 @@ for e in range(5):
   d.rectangle((19,9,29,39),fill='white');d.rectangle((9,19,39,29),fill='white')
  else:
   d.polygon([(28,6),(11,27),(22,27),(18,42),(37,19),(25,19)],fill='#fff5c1')
- im.save(out/f'{310+e}.png')
+ im.save(out/f'c{310+e}.png')
+
+# Use the same PNG format and letter-led names as the working UI sprites.
+for path in out.glob('c*.png'):
+ with Image.open(path) as source:
+  rgba=source.convert('RGBA')
+ rgba.save(path,optimize=True)
 
 # Setup icons in new-city menu order
 setup=out.parent/'setup'

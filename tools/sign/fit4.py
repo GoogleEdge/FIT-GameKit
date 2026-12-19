@@ -156,6 +156,23 @@ def process():
             def jar(tool,*args):
                 run("java","-jar",str(sdk/(tool+".jar")),*args)
             jar("haptobin_tool","--project-path",d+"/raw","--bin-path",d+"/input.bin")
+            src=io.BytesIO(Path("input.bin").read_bytes())
+            def get(n=4):
+                return src.read(int.from_bytes(src.read(n),"big"))
+            check(src.read(1)==b"\xbe" and get().decode()==BUNDLE)
+            raw=src.getvalue()
+            head=raw[:src.tell()]
+            parts=[]
+            while src.tell()<len(raw):
+                start=src.tell()
+                name=get()
+                folder=get()
+                get(8)
+                path=folder+b"/"+name
+                parts.append((path.count(b"/"),path,raw[start:src.tell()]))
+            data=head+b"".join(x[2] for x in sorted(parts))
+            check(len(raw)==len(data))
+            Path("input.bin").write_bytes(data)
             stage("SDK BIN signature")
             args=["-jar",str(sdk/"hap-sign-tool.jar"),"sign-app","-mode","localSign","-inForm","bin",
                   "-keyAlias",alias,"-keyPwd",kp,"-keystoreFile","key.p12","-keystorePwd",password,
