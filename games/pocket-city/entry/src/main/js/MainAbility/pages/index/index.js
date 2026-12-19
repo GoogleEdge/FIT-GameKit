@@ -1,6 +1,6 @@
 import device from '@system.device';
 import storage from '@system.storage';
-var sim, vault, speedLevel = 1, hasQuality = false, prefToken = 0, nextDay = 0;
+var queued, saving, sim, vault, speedLevel = 1, hasQuality = false, prefToken = 0, nextDay = 0;
 var qualityNames = ['省电','均衡','高清'];
 var pending,
   pulse,
@@ -88,6 +88,7 @@ function paint(v) {
   }
   function pic(id, x, y, w, h, a) {
     var b = box(x, y, w, h, a);
+    b.alpha = 1;
     b.src = '/common/' + (typeof id === 'string' ? id : 'ui/pc' + id) + '.png';
     pics.push(b);
   }
@@ -129,7 +130,11 @@ function paint(v) {
       row('下一页', 334, 'next', 222, 104);
     }
   }
-  if (view === 'welcome') {
+  if (view === 'loading') {
+    pic(254,0,0,336,115);
+    text(v.title,12,151,312,62,'none',23,mint);
+    text('正在准备城市',12,221,312,50,'none',18);
+  } else if (view === 'welcome') {
     pic(254, 0, 0, 336, 115);
     if (current >= 0) pic(255, 9, 111, 155, 123, 'continue');
     if (available < 0 && current < 0) row('重新读取', 151, 'retry', 172, 155);
@@ -330,15 +335,6 @@ function init(city) {
   tool = anchor = selected = -1;
   proposal = null;
 }
-function roads(i) {
-  var mask = 0;
-  for (var j = 0; j < 4; j++) {
-    var k = i + [-64, 64, -1, 1][j],
-      v = sim.get(c.a, k) % 100;
-    if (v >= 8 && v <= 11 && (j < 2 || floor(k / 64) === floor(i / 64))) mask += 1 << j;
-  }
-  return 85 + (mask || 12);
-}
 function dims() {
   var w = mini ? 8 : [6, 8, 12][z],
     h = mini ? 8 : [4, 6, 9][z];
@@ -350,28 +346,15 @@ function index(j, r) {
     ? floor(j / 8) * 512 + (j % 8) * 8 + 260
     : (r[3] + floor(j / r[0])) * 64 + r[2] + (j % r[0]);
 }
-function mark(t) {
-  return t < 8
-    ? t === 3 || t === 5
-      ? '#2682ba'
-      : '#70aa68'
-    : t < 12
-      ? '#a2acb5'
-      : t < 18
-        ? '#45dca4'
-        : t < 24
-          ? '#67a0fa'
-          : t < 30
-            ? '#ffbb54'
-            : '#ec7869';
-}
 function draw(v, msg) {
-  var repaint = view !== 'map' || v.pics.length > 5 || v.building !== (tool >= 0);
+  var repaint = mini !== v.overview || view !== 'map' || v.pics.length > 5 || v.building !== (tool >= 0);
   view = 'map';
   list = targets = null;
+  sim.finish();
+  v.overview = mini;
   v.map = true;
   if (v.rows.length) v.rows = [];
-  var changed = false,
+  var changed = 0,
     flat = mini || layer > 0,
     old = flat ? v.cells : v.tiles,
     r = dims(),
@@ -397,11 +380,11 @@ function draw(v, msg) {
           var k = sim.get(c.a, i + y * 64 + x) % 100;
           if (k > top || (k === 3 && top < 3)) top = k;
         }
-      color = mark(top);
-    } else if (layer === 12) color = mark(t);
+      color = sim.mark(top);
+    } else if (layer === 12) color = sim.mark(t);
     else if (layer) color = palette[min(4, floor(sim.value(c, i, layer) / 21))];
     else {
-      var id = t >= 8 && t <= 10 ? roads(i) : t;
+      var id = t >= 8 && t <= 10 ? sim.roads(c,i) : t;
       if (i === s.alert && s.alertUntil >= s.day && phase % 2 && quality && !slow) id = 310 + s.disaster;
       else if (night) id += 200;
       else if (
@@ -412,26 +395,34 @@ function draw(v, msg) {
       )
         id += 100;
       pic = '/common/t/c' + id + '.png';
-      color = mark(t);
+      color = sim.mark(t);
     }
     if (i === anchor || i === selected || (proposal && !proposal.err && proposal.ids.indexOf(i) >= 0)) {
       color = '#ffce55';
       if (proposal && !proposal.err) pic = '/common/t/c' + (tool >= 85 ? 0 : tool) + '.png';
     }
-    if (old[j] && old[j].color === color && old[j].src === pic) a.push(old[j]);
+    var item=old[j];
+    if (item && item.color === color && item.src === pic) a.push(item);
     else {
-      changed = true;
+      changed++;
       a.push({ color: color, src: pic, edge: color === '#ffce55' ? px(2) : 0 });
     }
   }
-  if (changed || a.length !== old.length) {
+  if (changed && changed<=12 && old.length===a.length) {
+    for (j=0;j<a.length;j++) if(old[j]!==a[j]) {
+      item=old[j];
+      if(item.src!==a[j].src) item.src=a[j].src;
+      if(item.color!==a[j].color) item.color=a[j].color;
+      if(item.edge!==a[j].edge) item.edge=a[j].edge;
+    }
+  } else if (changed || a.length !== old.length) {
     if (flat) v.cells = a;
     else v.tiles = a;
   }
   updateHud(v);
   v.hint = msg || mapHint();
   panel = '';
-  if (repaint) paint(v);
+  if (repaint) { paint(v); loop(v); }
 }
 function updateHud(v) {
   var s = c.s;
@@ -452,9 +443,11 @@ function mapHint() {
 }
 function menu(v, id, title, items, pg) {
   panel = '';
+  var enter=view!==id;
   view = id;
   list = items;
   page = pg || 0;
+  clearTimeout(timer);
   v.map = false;
   if (v.tiles.length) v.tiles = [];
   if (v.cells.length) v.cells = [];
@@ -462,6 +455,7 @@ function menu(v, id, title, items, pg) {
   v.badge = '';
   v.rows = items.slice(page * 5, page * 5 + 5);
   paint(v);
+  if(enter && active && (c ? quality : startQuality)) sim.appear(v);
 }
 function lobby(v) {
   busy = true;
@@ -519,7 +513,11 @@ function graph(v,i) {
 }
 function storeCity(v, id, cb) {
   busy = true;
+  saving = !cb && v.map;
   vault.save(id, c, function (ok) {
+    var action=queued;
+    queued=null;
+    saving=false;
     busy = false;
     if (!alive) return;
     if (!ok) {
@@ -532,6 +530,7 @@ function storeCity(v, id, cb) {
       return;
     }
     if (cb) cb();
+    else if (action && active && v.map) v.press(action);
   });
 }
 function rename(v, p) {
@@ -580,6 +579,12 @@ function settle(v, n, msg, save) {
 function pump(v) {
   if (!alive || !active || !pending || pending.writing) return;
   var job = pending;
+  if (c.row < 64 && !sim.terrain(c,8)) {
+    v.labels[0].t = '生成地图 ' + floor(c.row*100/64) + '%';
+    pulse=setTimeout(function(){ pump(v); },8);
+    return;
+  }
+  if(view==='loading' && !c.work) v.labels[0].t = '连接路网…';
   if (!c.net || c.dirty) {
     if (!sim.step(c, 512)) {
       pulse = setTimeout(function () {
@@ -605,12 +610,13 @@ function pump(v) {
 }
 function loop(v) {
   clearTimeout(timer);
-  if (!active || !alive || !rate || !c) return;
+  if (!active || !alive || !rate || !c || view !== 'map' || tool>=0 || panel || mini) return;
   var delay = [0,4000,2000,1000][rate];
   nextDay = Date.now() + delay;
   function frame() {
     if (!active || !alive || !rate || !c) return;
-    if (panel || busy || view !== 'map' || tool >= 0 || mini || drag) {
+    if (panel || view !== 'map' || tool >= 0 || mini) return;
+    if (busy || drag) {
       nextDay = Date.now() + delay;
       timer = setTimeout(frame, 250);
       return;
@@ -639,8 +645,8 @@ function loop(v) {
 }
 export default {
   data: {
-    w: 336,
-    progress: 1, runColor: '#65ebcc', building: false,
+    fade: 1, w: 336,
+    progress: 1, runColor: '#65ebcc', building: false, overview:false,
     hudY: 17, hudH: 35, topW: 204, topX: 9, clockX: 219, clockW: 108,
     barX: 223, barY: 49, hintY: 307, hintH: 30, barFont: 16,
     h: 396,
@@ -676,6 +682,11 @@ export default {
   },
   press: function (a) {
     if (a === 'speed') return this.speed();
+    if (saving && this.map && (a==='stats' || a==='b0' || a==='b1' || a==='b2')) {
+      queued=a;
+      this.hint='保存中 · 完成后打开';
+      return;
+    }
     if (busy || !a || a === 'none' || (view === 'catalog' && Date.now() < skip)) return;
     var v = this,
       i = Number(a.slice(1)),
@@ -765,6 +776,7 @@ export default {
       if (i === 2) return v.home();
       panel = panel ? '' : 'tools';
       v.hint = mapHint();
+      loop(v);
       return paint(v);
     }
     if (k === 't') {
@@ -783,6 +795,7 @@ export default {
     }
   },
   onInit: function () {
+    saving=false;
     sim = $app.engine();
     vault = $app.saves();
     view = '';
@@ -836,13 +849,16 @@ export default {
     }
   },
   onHide: function () {
+    queued=null;
+    sim.finish();
+    sim.release();
     active = false;
     drag = null;
     hidden = Date.now();
     clearTimeout(timer);
     clearTimeout(pulse);
     if (c && !busy) storeCity(this, slot);
-    else if (c && pending && !pending.total) {
+    else if (c && view !== 'loading' && pending && !pending.total) {
       var job = pending,
         v = this;
       if (!job.writing) {
@@ -857,6 +873,9 @@ export default {
     }
   },
   onDestroy: function () {
+    queued=null;
+    sim.finish();
+    sim.release();
     alive = false;
     clearTimeout(pulse);
     pending = targets = null;
@@ -894,6 +913,7 @@ export default {
   openStats: function () { this.press('stats'); },
   stopDrag: function () { drag = null; },
   cue: function (a) {
+    if (!busy && a && a!=='none') sim.feedback(this.pics,a,c ? quality : startQuality);
     if (!a || a.charAt(0) !== "b" || a.length !== 2) return;
     var i = Number(a.slice(1));
     if (!this.map || busy) return;
@@ -915,6 +935,7 @@ export default {
     if (busy || Date.now() < skip) return;
     if (panel) {
       panel = '';
+      loop(this);
       paint(this);
       return;
     }
@@ -939,7 +960,7 @@ export default {
       if (x >= 0 && x < r[0] && y >= 0 && y < r[1]) {
         var last = this.tiles[y*r[0]+x];
         last.edge = 0;
-        last.color = mark(sim.get(c.a,previous)%100);
+        last.color = sim.mark(sim.get(c.a,previous)%100);
       }
       this.tiles[j].edge = px(2);
       this.tiles[j].color = '#ffce55';
@@ -1000,6 +1021,7 @@ export default {
     if (busy) return;
     if (view === 'map') {
       panel = '';
+      loop(this);
       paint(this);
       return;
     }
@@ -1055,7 +1077,8 @@ export default {
     if (view === 'setup') {
       if (!i) {
         recentSlot = slot;
-        init(sim.create(opt));
+        menu(v,'loading','生成地图 0%',[]);
+        init(sim.create(opt,true));
         opt = null;
         quality = c.s.quality = startQuality;
         settle(v, 0, '', true);

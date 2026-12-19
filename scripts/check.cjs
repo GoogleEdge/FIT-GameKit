@@ -12,7 +12,7 @@ function read(path, env = {}) {
   );
 }
 const grid = read('kit/grid.js');
-const g = read(root + 'common/city.js', { grid });
+const g = read(root + 'common/city.js', { grid, setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id) });
 const opts = { mode: 0, seed: 123, d: 1, land: 0, events: 0, harm: 1, bonus: 0, goal: 0, name: '晴川' };
 const c = g.create(opts);
 assert.deepEqual(c.a, g.create(opts).a);
@@ -59,6 +59,14 @@ const vault = read('kit/vault.js', {
   },
 });
 vault.save(0, c, assert.ok);
+for (let chunk=0;chunk<4;chunk++) {
+ let ref=''
+ for(let i=chunk*1024;i<(chunk+1)*1024;i++){
+  const v=grid.get(c.a,i)%1000
+  ref+=String.fromCharCode(33+Math.floor(v/32),33+v%32)
+ }
+ assert.equal(files['internal://app/pc0_0_'+chunk+'.txt'],ref)
+}
 failure = true;
 vault.save(0, c, (v) => assert(!v));
 failure = false;
@@ -119,6 +127,7 @@ assert(g.plan(fresh,12,0,4095).err)
 for(let mode=0;mode<4;mode++){
  for(let d=0;d<4;d++){
   const b=g.create({...opts,mode,d,land:d,goal:d})
+  const sliced=g.create({...opts,mode,d,land:d,goal:d},true);while(!g.terrain(sliced,8)){};assert.deepEqual(sliced,b)
   g.scan(b)
   assert.equal(g.unlock(b.s,84),mode!==1)
   if(mode===3)assert.equal(g.plan(b,84,2080,2080).cost,0)
@@ -168,6 +177,7 @@ const page=read(root+'pages/index/index.js',{storage:{get:o=>o.success(db[o.key]
  clearTimeout:id=>timers.delete(id)})
 Object.assign(page,page.data)
 page.onInit();page.onShow()
+page.cue('new');assert(page.pics.some(b=>b.alpha<1));flush();assert(page.pics.every(b=>b.alpha===1))
 function has(action){return page.pics.concat(page.labels).some(b=>b.a===action)}
 assert(has('new')&&!has('continue')&&!has('cities'))
 page.press('prefs');assert(!page.rows.some(t=>/城市/.test(t)))
@@ -177,12 +187,15 @@ for (const i of [2,0,1]) {
 }
 page.back()
 page.press('help');page.back()
+const realSave=vault.save;let finishWrite
+vault.save=(slot,city,done)=>{finishWrite=()=>realSave(slot,city,done)}
 page.press('new');page.press('next')
 const originalSeed=page.rows[0]
 page.choose(0);page.press('d5');page.back();assert.equal(page.rows[0],originalSeed)
 page.choose(0);for (const a of ['d9','d10','d1','d0','d2','d4','d3','d12'])page.press(a)
 assert.equal(page.rows[0],'种子 · 1024')
-page.back();page.press('new');page.choose(0);flush()
+page.back();page.press('new');page.choose(0);assert(!page.map);page.onHide();assert(!timers.size);page.onShow();flush()
+assert(page.map);page.press('b0');page.press('b2');assert.match(page.hint,/保存中/);vault.save=realSave;finishWrite();assert.equal(page.title,'市政大厅');page.back();flush()
 assert(page.map)
 page.press('b0');page.press('g2');page.hold('c30');now+=500
 page.back();page.press('g8')

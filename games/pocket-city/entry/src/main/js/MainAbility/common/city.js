@@ -36,7 +36,7 @@ function rand(s) {
   s.r = (s.r * 16807) % 2147483647;
   return s.r % 1000;
 }
-function create(o) {
+function create(o, defer) {
   var s = {
     v: 2,
     seed: o.seed,
@@ -63,25 +63,30 @@ function create(o) {
     guide: o.guide ? 1 : 0,
     won: false,
   };
-  var a = [],
-    i,
-    x,
-    y,
-    u,
-    b;
-  for (i = 0; i < 4096; i++) {
-    x = i % 64;
-    y = floor(i / 64);
+  var city = {s:s, a:[], row:0};
+  if (!defer) terrain(city,64);
+  return city;
+}
+// Generate consecutive rows so seeded random draws keep their original order.
+function terrain(city, count) {
+  var s=city.s, a=city.a, end=min(city.row+count,64), i,x,y,u,b;
+  for(y=city.row; y<end; y++) {
+    var edge = s.land===1 || s.land===2 ? floor(4*Math.sin((y+s.seed)/7)) : 0;
+    for(x=0; x<64; x++) {
+      i=y*64+x;
     u = rand(s);
     b = u < 155 ? 1 : u < 175 ? 7 : u < 550 ? 2 : 0;
-    var edge = floor(4 * Math.sin((y + s.seed) / 7));
+
     if (s.land === 1 && Math.abs(x - 19 - edge) <= 1) b = 3;
     if (s.land === 2 && x > 43 + edge) b = x === 44 + edge ? 4 : 5;
     if (s.land === 3 && Math.abs(x - 32) > 9 && u < 550) b = 6;
     if (s.mode === 2 && s.goal === 3 && (x < 22 || x > 41 || y < 22 || y > 41)) b = 5;
     if (Math.abs(x - 32) < 8 && Math.abs(y - 32) < 5) b = 0;
     grid.append(a, i, b * 101);
+    }
   }
+  city.row=end;
+  if(end<64) return false;
   if (s.mode === 2) {
     s.guide = 0;
     s.pop = 84;
@@ -101,7 +106,7 @@ function create(o) {
       s.cash = 500;
     }
   }
-  return { s: s, a: a };
+  return true;
 }
 function plan(c, t, p, q) {
   if (t < 8 || t > 86 || p < 0 || q < 0 || p >= 4096 || q >= 4096) return { err: '地块越界' };
@@ -291,12 +296,13 @@ function scan(c) {
     bad = -1;
   for (i = 0; i < 64; i++) z.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   for (var u = 0; u < c.blocks.length * 64; u++) {
+    var raw = a[c.blocks[u >> 6]][u & 63];
+    t = raw % 100;
     i = grid.position(c.blocks[u >> 6], u & 63);
-    t = get(a, i) % 100;
     b = z[block(i)];
     if (t === 1) b[11]--;
     if (t < 8) continue;
-    n = floor(get(a, i) / 1000) * 3;
+    n = floor(raw / 1000) * 3;
     while (net.length <= n + 2) net.push(0, 0, 0);
     if (road(t)) {
       b[9] += ([12, 36, 95, 25][t - 8] * s.budget[6]) / 100;
@@ -320,9 +326,9 @@ function scan(c) {
   c.net = net;
   c.z = z;
   for (var u = 0; u < c.blocks.length * 64; u++) {
-    i = grid.position(c.blocks[u >> 6], u & 63);
-    t = get(a, i) % 100;
+    t = a[c.blocks[u >> 6]][u & 63] % 100;
     if (t < 12) continue;
+    i = grid.position(c.blocks[u >> 6], u & 63);
     var service=min(supply(c,i,0),supply(c,i,1))
     if(service<100)bad=i
     if(!service)continue
@@ -497,15 +503,15 @@ function tick(c) {
   if (s.guide === 6 && m.inc[0]) s.guide = 0;
   s.rank = max(s.rank, min(6, floor(Math.sqrt(s.pop / 40)), s.mood >= 45 && m.balance >= 0 ? 6 : 1));
   for (var u = 0; u < c.blocks.length * 64; u++) {
-    var t = a[c.blocks[u >> 6]][u & 63] % 100;
+    var row = a[c.blocks[u >> 6]], off = u & 63, t = row[off] % 100;
     if (t < 12 || t >= 30) continue;
     var i = grid.position(c.blocks[u >> 6], u & 63);
     if (i % 3 !== s.day % 3) continue;
     var l = level(t),
       d = m.demand[floor((t - 12) / 6)],
       good = supply(c, i, 0)>=95 && supply(c, i, 1)>=95 && value(c, i, 11) > 28;
-    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) { put(a, i, get(a, i) + 1); c.changed = true; }
-    else if (l && (!good || !d) && rand(s) < 220) { put(a, i, get(a, i) - 1); c.changed = true; }
+    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) { row[off]++; c.changed = true; }
+    else if (l && (!good || !d) && rand(s) < 220) { row[off]--; c.changed = true; }
   }
   if (s.day % 30 === 0) s.boom = ((rand(s) % 11) - 5) * (1 + s.d);
   s.boom += s.boom > 0 ? -1 : s.boom < 0 ? 1 : 0;
@@ -652,12 +658,78 @@ function graph(c, i) {
   }
   return [metrics[i] + ' ' + minV + '~' + maxV, a];
 }
+function roads(c,i) {
+  var mask = 0;
+  for (var j = 0; j < 4; j++) {
+    var k = i + [-64, 64, -1, 1][j],
+      v = get(c.a, k) % 100;
+    if (v >= 8 && v <= 11 && (j < 2 || floor(k / 64) === floor(i / 64))) mask += 1 << j;
+  }
+  return 85 + (mask || 12);
+}
+function mark(t) {
+  return t < 8
+    ? t === 3 || t === 5
+      ? '#2682ba'
+      : '#70aa68'
+    : t < 12
+      ? '#a2acb5'
+      : t < 18
+        ? '#45dca4'
+        : t < 24
+          ? '#67a0fa'
+          : t < 30
+            ? '#ffbb54'
+            : '#ec7869';
+}
+
+var motion, screenView;
+function finish() {
+  clearTimeout(motion);
+  if (screenView) screenView.fade=1;
+  screenView=null;
+}
+function appear(v) {
+  finish();
+  screenView=v;
+  var started=Date.now(), count=0;
+  function frame() {
+    var t=max(count++/4,(Date.now()-started)/180);
+    if(t>=1) return finish();
+    v.fade=1-0.38*Math.pow(1-t,3);
+    motion=setTimeout(frame,45);
+  }
+  frame();
+}
+var fadeTimer, pressed;
+function release() {
+  clearTimeout(fadeTimer);
+  if (pressed) pressed.alpha=1;
+  pressed=null;
+}
+function feedback(items,action,animate) {
+  release();
+  for(var j=0;j<items.length;j++) if(items[j].a===action) {
+    pressed=items[j];
+    pressed.alpha=0.55;
+    var start=Date.now(), frame=0;
+    function brighten() {
+      var t=max(++frame/4,(Date.now()-start)/160);
+      if(!animate || t>=1) return release();
+      pressed.alpha=1-0.45*Math.pow(1-t,3);
+      fadeTimer=setTimeout(brighten,40);
+    }
+    fadeTimer=setTimeout(brighten,40);
+    return;
+  }
+}
 export default {
+  appear:appear, finish:finish, roads:roads, mark:mark, feedback:feedback, release:release,
   coord: coord, sections: sections, metricCount: metrics.length,
   finance: finance, stats: stats, graph: graph, advice: advice,
   step: step,
   get: get,
-  create: create,
+  create: create, terrain:terrain,
   plan: plan,
   apply: apply,
   undo: undo,

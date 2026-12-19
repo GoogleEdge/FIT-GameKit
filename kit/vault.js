@@ -24,6 +24,11 @@ function head(id, cb) {
     },
   });
 }
+var landCodes=[];
+for (var terrain=0; terrain<8; terrain++) {
+  var code=terrain*101;
+  landCodes.push(String.fromCharCode(33+(code>>5),33+(code&31)));
+}
 function save(id, c, done) {
   head(id, function (ptr) {
     if (ptr === null) return done(false);
@@ -52,9 +57,17 @@ function save(id, c, done) {
       var str = '';
       if (i === 4) str = JSON.stringify([stamp, checks, hash(state), state]);
       else {
-        for (var j = i * 1024; j < (i + 1) * 1024; j++) {
-          var v = grid.get(c.a, j) % 1000;
-          str += String.fromCharCode(33 + Math.floor(v / 32), 33 + (v % 32));
+        // Preserve row-major save bytes while looking up each 8-cell run once.
+        for (var j = i * 1024; j < (i + 1) * 1024; j+=8) {
+          var row = c.a[grid.page(j)], start = (j >> 3) & 56;
+          if (typeof row === 'string') {
+            for (var k=start; k<start+8; k++) str += landCodes[row.charCodeAt(k)-48];
+          } else {
+            for (k=start; k<start+8; k++) {
+              var v=row[k]%1000;
+              str += String.fromCharCode(33+(v>>5),33+(v&31));
+            }
+          }
         }
         checks.push(hash(str));
       }
