@@ -39,6 +39,22 @@ function enter(ui,mode){
   router.replace({uri:'pages/index/index'})
  })
 }
+function animate(ui){
+ var levels=[12,18,22,17,28,35,26,33,40,36,53,61,52,48,57,68,65,72,83,74,69,82,92,88,94]
+ var began=Date.now(),bars=[]
+ function reveal(){
+  if(dead)return
+  var t=Math.max(0,Math.min(1,(Date.now()-began)/260))
+  var count=1+Math.floor(24*(1-Math.pow(1-t,3)))
+  while(bars.length<count){
+   var i=bars.length,a=levels[i],b=i?levels[i-1]:6
+   bars.push({h:(Math.min(a,b)-5)+'%',size:(Math.abs(a-b)+2)+'%',ink:a<b?'#fd7978':'#40efb8'})
+  }
+  ui.columns=bars.slice(0)
+  timer=t<1?setTimeout(reveal,45):null
+ }
+ reveal()
+}
 export default {
  data:{name:'世界 01',tag:'正在读取',primary:'请稍候',secondary:'',caption:'',value:'',sub:'',active:0,columns:[]},
  onInit:function(){
@@ -46,20 +62,11 @@ export default {
   var z=$app.bridge()
   $app.bridge(null)
   read(this,z&&z.last?z.last-1:-1)
-  var levels=[12,18,22,17,28,35,26,33,40,36,53,61,52,48,57,68,65,72,83,74,69,82,92,88,99]
-  var ui=this,bars=[]
-  function reveal(){
-   if(dead)return
-   for(var n=0;n<5&&bars.length<levels.length;n++){
-    var i=bars.length
-    bars.push({h:levels[i]+'%',ink:levels[i]<levels[i-1]?'#fd7978':'#40efb8'})
-   }
-   ui.columns=bars.slice(0)
-   if(bars.length<levels.length)timer=setTimeout(reveal,55)
-  }
-  reveal()
+  animate(this)
  },
- onDestroy:function(){dead=true;clearTimeout(timer)},
+ onHide:function(){clearTimeout(timer);timer=null},
+ onShow:function(){if(!dead&&this.columns.length<25&&!timer)animate(this)},
+ onDestroy:function(){dead=true;clearTimeout(timer);timer=null},
  previous:function(){if(!busy)display(this,selected-1)},
  next:function(){if(!busy)display(this,selected+1)},
  swipe:function(e){if(e.direction==='left')this.next();if(e.direction==='right')this.previous()},

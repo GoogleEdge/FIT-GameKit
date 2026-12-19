@@ -13,7 +13,7 @@ im.resize((48,48),Image.Resampling.LANCZOS).save(p/'icon.png')
 ui=Path('capital/entry/src/main/js/MainAbility/common/fin')
 ui.mkdir(parents=True,exist_ok=True)
 for path in ui.glob('*.png'):path.unlink()
-palette=['#70d2b2','#70d2b2','#70d2b2','#ff8989','#70d2b2','#aaaaaa']
+palette=['#48e6ba','#8bcbff','#f7cb70','#ff8989','#c6adff','#aaaaaa']
 def glyph(name,k,lines=(),boxes=(),circles=()):
     im=Image.new('RGBA',(128,128))
     d=ImageDraw.Draw(im)
@@ -48,35 +48,22 @@ glyph('ok',0,[(9,16,14,21,24,10)],circles=[(2,2,30,30)])
 glyph('logo',0,[(26,8,22,5,12,5,5,12,5,20,12,27,22,27,26,23),(13,20,13,16),(18,20,18,12),(23,20,23,9)])
 
 glyph('trend',0,[(2,19,11,10,16,15,29,2),(22,3,29,3,29,10),(5,29,5,23),(11,29,11,17),(17,29,17,21),(23,29,23,15),(29,29,29,11)])
-glyph('purse',0,[(3,11,3,8,5,5,24,5,26,7,26,11),(3,10,27,10,28,12,28,16),(28,22,28,26,26,28,5,28,3,26,3,10)],[(20,16,30,22)])
 from math import sin,cos,pi
-gear=[]
-for i in range(49):
-    r=[12,14,14,12,11,11][i%6]
-    gear.extend([16+r*cos(i*pi/24),16+r*sin(i*pi/24)])
-glyph('gear',5,[gear],circles=[(11,11,21,21)])
 for d in range(-8,9):
     h=4+6*abs(d)
     im=Image.new('RGBA',(128,h*4))
     ImageDraw.Draw(im).line((-4,8-min(d,0)*24-d*.75,132,8+max(d,0)*24+d*.75),fill=palette[0],width=14)
     im.resize((32,h),Image.Resampling.LANCZOS).save(ui/('s%d.png'%(d+8)))
-im=Image.new('RGB',(1264,376),'black')
-ImageDraw.Draw(im).line([(44+98*i,y) for i,y in enumerate([303,248,277,182,223,145,174,80,119,66,100,51,18])],fill=palette[0],width=13,joint='curve')
-im.resize((316,94),Image.Resampling.LANCZOS).save(ui/'cover.png')
 palette[0]='#ffffff'
 glyph('case',0,[(10,10,10,5,22,5,22,10)],[(3,10,29,27)])
 glyph('trade',0,[(3,10,27,10,21,4),(29,22,5,22,11,28)])
 glyph('trend',0,[(3,21,12,12,17,17,29,5),(20,5,29,5,29,14),(5,28,5,25),(13,28,13,20),(21,28,21,23),(28,28,28,18)])
-# Bounded dial atlas. Only one frame is bound at a time.
-for k in range(17):
-    im=Image.new('RGB',(768,384))
-    d=ImageDraw.Draw(im)
-    def point(t,r):return (384-r*cos(t*pi/64),378-r*sin(t*pi/64))
-    for i in range(65):
-        col='#39f4bc' if i<=4*k else '#535353'
-        d.line([point(i,368),point(i,318 if i%8==0 else 342)],col,8 if i%8==0 else 4)
-        if i<64:d.line([point(i,368),point(i+1,368)],col,5)
-    x,y=point(k*4,284)
-    d.line([point(k*4,378),(x,y)],'white',11)
-    d.ellipse((x-12,y-12,x+12,y+12),fill='white')
-    im.resize((128,64),Image.Resampling.LANCZOS).save(ui/('dial%d.png'%k))
+# Static graduated scale, one independently movable marker.
+im=Image.new('RGB',(1024,512))
+d=ImageDraw.Draw(im)
+def point(t,r):return (512-r*cos(t*pi/64),484-r*sin(t*pi/64))
+for i in range(65):
+    color='#47f2bc' if i%8==0 else '#577974'
+    d.line([point(i,475),point(i,407 if i%8==0 else 440)],color,11 if i%8==0 else 6)
+    if i<64:d.line([point(i,475),point(i+1,475)],'#34433f',5)
+im.resize((240,120),Image.Resampling.LANCZOS).save(ui/'scale.png')

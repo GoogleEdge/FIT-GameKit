@@ -14,7 +14,7 @@
      <image class="stroke" style="height: {{seg.h}};" src="{{seg.src}}"></image>
     </div>
    </div>
-   <div class="activity"><div class="mark" for="{{(m,pt) in spark}}" style="height: {{pt.vol}};"></div></div>
+   <div class="activity"><text class="captionText">净值走势</text><text class="captionText">快讯  ›</text></div>
   </div>
   <div class="tiles">
    <div class="tile" @click="quotes"><image class="glyph" src="/common/fin/trend.png"></image><text class="tileName">行情</text></div>
@@ -22,7 +22,7 @@
    <div class="tile" @click="assets"><image class="glyph" src="/common/fin/case.png"></image><text class="tileName">持仓</text></div>
   </div>
  </div>
- <div class="screen" if="{{!overview}}">
+ <div class="screen" if="{{!overview}}" @swipe="swipe">
  <div class="head">
   <div class="badge" @click="up"><image class="symbol" src="{{backIcon}}"></image></div>
   <text class="title" @click="home">{{title}}</text>

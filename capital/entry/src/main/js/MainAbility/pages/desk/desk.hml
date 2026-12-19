@@ -8,14 +8,14 @@
   <div class="quote" @click="details"><text class="price">{{price}}</text><text class="gain" style="color: {{ink}};">{{gain}}</text></div>
   <div class="chart" @click="step">
    <div class="bars">
-    <div class="c" for="{{(i,x) in bars}}">
+    <div class="c" style="width: {{barWidth}};" for="{{(i,x) in bars}}">
      <div style="width: 1px; height: {{x.gap}};"></div>
      <div style="width: 2px; height: {{x.wick}}; background-color: {{x.color}};"></div>
      <div style="width: 76%; height: {{x.body}}; background-color: {{x.color}};"></div>
      <div style="width: 2px; height: {{x.tail}}; background-color: {{x.color}};"></div>
     </div>
    </div>
-   <div class="volume"><div class="v" for="{{(j,y) in bars}}"><div style="width: 80%; height: {{y.v}}; background-color: {{y.color}};"></div></div></div>
+   <div class="volume"><div class="v" style="width: {{barWidth}};" for="{{(j,y) in bars}}"><div style="width: 80%; height: {{y.v}}; background-color: {{y.color}};"></div></div></div>
    <text class="status">{{status}}</text>
   </div>
   <div class="tabs">
@@ -27,8 +27,12 @@
  </div>
  <div class="body" if="{{order}}">
   <stack class="dial" @touchstart="begin" @touchmove="drag">
-   <image class="face" src="{{dial}}"></image>
-   <div class="readout"><text class="qty">{{qty}}</text></div>
+   <image class="face" src="/common/fin/scale.png"></image>
+   <div class="pointer">
+    <div style="height: {{my}}; width: 1px;"></div>
+    <div class="guide"><div style="width: {{mx}}; height: 1px;"></div><div class="pin" style="background-color: {{tint}};"></div></div>
+   </div>
+   <div class="readout"><text class="level" style="color: {{tint}};">{{level}}</text><text class="qty">{{qty}}</text></div>
   </stack>
   <div class="adjust"><text class="sign" @click="less">−</text><text class="cost">{{cost}}</text><text class="sign" @click="more">+</text></div>
   <text class="fee">{{fee}}</text>

@@ -2,9 +2,9 @@
 .head { width:91%; height:13%; align-items:center; justify-content:space-between; }
 .badge { width:44px; height:44px; background-color:#000000; border-radius:13px; align-items:center; justify-content:center; }
 .symbol { width:26px; height:26px; }
-.title { width:48%; margin-left:10%; text-align:center; color:#ffffff; font-size:20px; }
-.clock { width:27%; text-align:right; font-size:15px; }
-.strip { width:95%; height:7%; font-size:16px; text-align:center; }
+.title { width:49%; margin-left:4%; text-align:center; color:#ffffff; font-size:20px; }
+.clock { width:30%; text-align:right; font-size:13px; }
+.strip { width:95%; height:7%; font-size:14px; text-align:center; }
 .list { width:91%; height:66%; flex-direction:column; justify-content:space-around; }
 .card { width:100%; border-radius:10px; }
 
@@ -37,11 +37,11 @@
 .spark { width:100%; height:41%; }
 .part { width:10%; height:100%; flex-direction:column; }
 .stroke { width:100%; object-fit:fill; }
-.activity { width:100%; height:10%; justify-content:space-around; align-items:flex-end; }
-.mark { width:3px; background-color:#34cda1; }
+.activity { width:100%; height:10%; justify-content:space-between; align-items:flex-end; }
+.captionText { font-size:15px; color:#969fa6; }
 .tiles { width:100%; height:22%; align-items:center; justify-content:space-between; }
 .tile { width:33%; height:95%; flex-direction:column; align-items:center; justify-content:center; }
-.glyph { width:31px; height:31px; }
+.glyph { width:34px; height:34px; }
 .tileName { color:#ffffff; font-size:20px; margin-top:3px; }
-.tile:active { background-color:#151515; }
-.button:active { background-color:#363636; }
+.tile:active { background-color:#12312a; border-radius:17px; }
+.button:active { background-color:#173029; border-radius:16px; }

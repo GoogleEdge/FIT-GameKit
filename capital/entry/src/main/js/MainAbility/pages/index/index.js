@@ -22,7 +22,8 @@ function add(label,value,act,arg,c){
 }
 function link(l,p,v){add(l,v||'›','go',p)}
 function set(l,v,k){add(l,v,'set',k)}
-function stop(){job=0;if(timer!==null)clearTimeout(timer);timer=null;running=0}
+var pending=0,lastPaint=0,stamp=''
+function stop(){pending=0;job=0;if(timer!==null)clearTimeout(timer);timer=null;running=0}
 function go(ui,p){
  if(p!==page){if(stack.length<10)stack.push([page,offset]);page=p;offset=0}
  draw(ui)
@@ -82,20 +83,26 @@ function tick(ui,count){
  if(w.bankrupt){stop();root(ui,'broke');return}
  if(!running)job=0
  if(auto&&!running&&page==='home'&&w.news.length&&w.news[w.news.length-1][0]===w.t&&!backlog)return desk(ui,w.news.length-1)
- draw(ui)
+var now=Date.now()
+ if(!running||now-lastPaint>=[480,240,125][perf]){lastPaint=now;draw(ui)}
  if(w.t-lastSave>=40&&!locked){lastSave=w.t;save(ui,id,false)}
 }
 var lastSave=0
-function schedule(ui){
- if(!running||hidden)return
+// Yield between small chronological batches so taps never wait for eight auctions.
+function schedule(ui,wait){
+ if(!running||hidden||leaving)return
  timer=setTimeout(function(){
- timer=null
- if(!locked)tick(ui,running===2?Math.min(remain,[1,4,8][perf]):speed)
- schedule(ui)
- },running===2?50:[1500,800,420][perf])
+  timer=null
+  if(!running||hidden||leaving)return
+  if(!pending)pending=running===2?remain:speed
+  var count=Math.min(pending,perf?2:1)
+  pending-=count
+  tick(ui,count)
+  schedule(ui,pending?32:Math.max(32,[1500,800,420][perf]-32*(Math.ceil(speed/(perf?2:1))-1)))
+ },wait)
 }
 function play(ui,n,offline){
- stop();job=offline;remain=n;running=n?2:1;root(ui,'home');schedule(ui)
+ stop();job=offline;remain=n;running=n?2:1;lastPaint=0;root(ui,'home');schedule(ui,45)
 }
 function menu0(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
@@ -105,8 +112,8 @@ function menu0(ui,title,hint){
  set('自定义规则',custom?'开启':'关闭','custom')
  if(custom){set('波动率',rules.vol+'%','cvol');set('危机概率',rules.crisis+'%','ccrisis');set('费率',rules.fee+' bp','cfee');set('杠杆上限',rules.lev,'clev')}
  if(mode===2){set('挑战',scenes[scene],'scene');set('目标净值',target+'%','target')}
- }else if(page==='home'||page==='hub'){
- if(page==='hub')title='功能菜单'
+ }else if(page==='hub'){
+ title='功能菜单'
  hint=w.notice||hint
  if(landing)link('我的组合','portfolio',num(v))
  add('金融市场',E.name(w,s),'market',0);add('自选行情',w.fav.length,'market',1)
@@ -124,12 +131,12 @@ function menu0(ui,title,hint){
 function menu1(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='market'){
- title=fav?'自选行情':'金融市场';hint='标的              涨跌幅        最新价'
+ title=fav?'自选行情':'金融市场';hint='左右滑动翻页 · 点标的交易'
  set('市场分类',filter?types[filter-1]:'全部','filter');set('筛选',['全部','低估','上涨','交易中'][screen],'screen')
  for(i=0;i<48;i++){
  a=w.a[i]
  if(fav&&w.fav.indexOf(i)<0||filter&&E.kind(i)!==filter-1||screen===1&&a.f<=a.p||screen===2&&a.m<=0||screen===3&&!E.open(w,i))continue
- add(E.name(w,i),num(a.p),'select',i,color(a.m));items[items.length-1].delta=(a.m>0?'+':'')+pct(100*a.m)
+ items.push(i)
  }
  if(items.length===2)add('暂无匹配','调整筛选')
  }else if(page==='detail'){
@@ -239,34 +246,49 @@ function draw(ui){
  ui.chart=page==='chart'||page==='nav'
  ui.bg='#000000';ui.accent=theme?'#ffcb72':'#40efb8'
  var entering=!ui.overview
- clearTimeout(reveal)
+ if(page!=='home'||running)clearTimeout(reveal)
  ui.overview=page==='home'&&!offset
- if(ui.overview){ui.pace=(running?'II ':'▶ ')+speed+'×';analytics.dashboard(ui,v,w,msg,color)
- if(entering&&w.nav.length>1&&perf&&!running){
-  var curve=ui.spark,count=3
-  var trace=function(){
-   ui.spark=curve.slice(0,count)
-   count+=3
-   if(count<14)reveal=setTimeout(trace,55)
+ ui.time=w?day(w.t)+' · '+['00','06','12','18'][w.t%4]+':00':'OFFLINE'
+ if(ui.overview){
+  ui.pace=running===2?'II '+remain:(running?'II ':'▶ ')+speed+'×'
+  ui.title='Capital';ui.hint=msg||hint
+  var key=w.t+'|'+v+'|'+w.notice+'|'+msg+'|'+reverse
+  if(entering||stamp!==key||running&&ui.spark.length<10){
+   clearTimeout(reveal)
+   stamp=key
+   analytics.dashboard(ui,v,w,msg,color)
+   if(entering&&perf&&!running){
+    var curve=ui.spark,began=Date.now()
+    var trace=function(){
+     var t=Math.min(1,(Date.now()-began)/220)
+     ui.spark=curve.slice(0,1+Math.floor(9*(1-Math.pow(1-t,3))))
+     if(t<1)reveal=setTimeout(trace,40)
+    }
+    trace()
+   }
   }
-  trace()
+  if(entering){ui.rows=[];ui.bars=[]}
+  msg='';return
  }
- }
- else ui.spark=[]
+ if(ui.spark.length)ui.spark=[]
  ui.rh=dense?'15%':'18%';ui.font=dense?16:18
- ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
- if(ui.overview&&running){msg='';return}
  var labels=menu0(ui,title,hint)
  title=labels[0];hint=labels[1]
  var size=dense?6:5
  if(offset>=items.length)offset=0
- ui.title=title;ui.hint=msg||hint;msg=''
+ ui.title=title;ui.hint=msg||(items.length>size?(1+Math.floor(offset/size))+'/'+Math.ceil(items.length/size)+'  ':'')+hint;msg=''
  var visible=items.slice(offset,offset+size)
- for(i=0;i<visible.length;i++)analytics.decorate(visible[i],page,theme,E)
+ for(i=0;i<visible.length;i++){
+  if(typeof visible[i]==='number'){
+   j=visible[i];a=w.a[j]
+   visible[i]={label:E.name(w,j),value:num(a.p),color:a.m?color(a.m):'#b6bec6',delta:(a.m>0?'+':'')+pct(100*a.m)}
+  }
+  analytics.decorate(visible[i],page,theme,E)
+ }
  ui.rows=visible
  ui.backIcon='/common/fin/back.png'
  ui.left=offset?'上一页':page==='home'||page==='time'||page==='calendar'?'推进':page==='trade'||page==='preview'||page==='new'?'取消':w?'时间':'世界'
- ui.middle=page==='home'?'时间':w?'主页':'返回'
+ ui.middle=w?'主页':'返回'
  ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='help'&&!w?'词典':!w?'指南':page==='portfolio'?'持仓':'组合'
  if(ui.chart)analytics.plot(ui,w,page,style,span,color)
  ui.nav=[{t:ui.left,c:'#eeeeee'},{t:ui.middle,c:ui.accent},{t:ui.right,c:'#eeeeee'}]
@@ -383,9 +405,9 @@ export default {
  onShow:function(){
  hidden=false
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
- hiddenAt=0;if(!locked&&!leaving)draw(this)
+ hiddenAt=0;if(!locked&&!leaving&&(!this.overview||!stamp))draw(this)
  },
- onHide:function(){clearTimeout(reveal);if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
+ onHide:function(){stamp='';clearTimeout(reveal);if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){clearTimeout(reveal);hidden=true;stop();sim=null},
  deal:function(){desk(this,-1)},
  news:function(){if(!locked){stop();if(w.news.length)desk(this,w.news.length-1);else go(this,'news')}},
@@ -400,9 +422,13 @@ export default {
  if(i===2&&(this.right==='组合'||this.right==='持仓')){stop();return root(this,this.right==='组合'?'portfolio':'positions')}
  if(i===0)this.prev();else if(i===1)this.back();else this.next()
  },
- choose:function(j){if(!locked&&items[offset+Number(j)])action(this,items[offset+Number(j)])},
+ swipe:function(e){if(locked||leaving)return
+  if(e.direction==='left'&&offset+(dense?6:5)<items.length)this.next()
+  if(e.direction==='right'){if(offset)this.prev();else this.back()}
+ },
+ choose:function(j){var row=items[offset+Number(j)];if(!locked&&!leaving&&row!==undefined)action(this,typeof row==='number'?{a:'select',n:row}:row)},
  home:function(){if(!locked){stop();root(this,w?w.bankrupt?'broke':'home':'slots')}},
- clock:function(){if(!locked&&w&&!w.bankrupt&&page!=='trade'&&page!=='preview'&&page!=='new'){if(running){stop();draw(this)}else go(this,'time')}},
+ clock:function(){if(!locked&&w&&!w.bankrupt&&page!=='trade'&&page!=='preview'&&page!=='new'){if(running){stop();msg='已暂停';draw(this)}else go(this,'time')}},
  info:function(){if(!locked&&page==='home'){stop();go(this,'risk')}},
  prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}
  else if(page==='home'||page==='time'||page==='calendar'){stop();tick(this,1)}

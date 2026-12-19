@@ -1,11 +1,11 @@
 <div class="root">
  <div class="main">
-  <div class="head"><text class="brand" @click="guide">Capital</text><text class="version">v0.1.5</text></div>
+  <div class="head"><text class="brand" @click="guide">Capital</text><text class="version">v0.2.0</text></div>
   <div class="hero" @swipe="swipe">
    <div class="pair"><text class="caption">{{caption}}</text><text class="state">{{tag}}</text></div>
    <text class="value">{{value}}</text>
    <text class="sub">{{sub}}</text>
-   <div class="chart"><div class="column" for="{{(i,c) in columns}}" style="height: {{c.h}}; background-color: {{c.ink}};"></div></div>
+   <div class="chart"><div class="column" for="{{(i,c) in columns}}"><div class="wick" style="background-color: {{c.ink}};"></div><div class="body" style="height: {{c.size}}; background-color: {{c.ink}};"></div><div class="wick" style="background-color: {{c.ink}};"></div><div style="width: 100%; height: {{c.h}};"></div></div></div>
   </div>
   <div class="selector" @swipe="swipe">
    <text class="arrow" @click="previous">‹</text>

@@ -52,3 +52,19 @@ let x=open('quick',2)
 x.hub();x.next();x.choose(4);uri='';x.choose(1)
 assert.equal(uri,'');drain();assert.equal(uri,'pages/start/start')
 console.log('PASS stalled writes, frozen state, bounded saves, exit barrier')
+for(const perf of [0,1,2]){
+ const w=engine.world(4242,0,1,10000,0), timers=new Map()
+ w.pref=[0,0,0,perf,8,0,0,0,0]
+ const expected=JSON.parse(JSON.stringify(w))
+ a.bridge({w,id:3,t:w.t,backlog:0,from:'home',dest:'time',offset:0,fav:0})
+ const ui=mod('pages/index/index',{$app:a,setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)}})
+ Object.assign(ui,ui.data);ui.onInit();ui.onShow();ui.choose(4)
+ for(let i=0;i<8;i+=perf?2:1){
+  const fn=timers.keys().next().value
+  assert(timers.delete(fn));fn()
+  engine.step(expected);if(perf)engine.step(expected)
+  assert.equal(JSON.stringify(w)===JSON.stringify(expected),true)
+ }
+ ui.clock();assert.equal(timers.size,0);assert.equal(w.t,8)
+}
+console.log('PASS all performance tiers, 8x chronology and pause')

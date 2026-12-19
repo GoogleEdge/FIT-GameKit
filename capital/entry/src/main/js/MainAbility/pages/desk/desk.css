@@ -9,11 +9,11 @@
 .price { color:#ffffff; font-size:39px; font-weight:bold; }
 .gain { font-size:22px; }
 .chart { width:100%; height:48%; flex-direction:column; }
-.bars { width:100%; height:67%; justify-content:flex-end; }
-.c { width:4.1%; height:100%; flex-direction:column; align-items:center; }
+.bars { width:100%; height:64%; justify-content:flex-end; }
+.c {  height:100%; flex-direction:column; align-items:center; }
 .volume { width:100%; height:16%; justify-content:flex-end; }
-.v { width:4.1%; height:100%; flex-direction:column; align-items:center; justify-content:flex-end; }
-.status { width:100%; height:17%; text-align:center; color:#aaaaaa; font-size:16px; }
+.v {  height:100%; flex-direction:column; align-items:center; justify-content:flex-end; }
+.status { width:100%; height:20%; text-align:center; color:#aaaaaa; font-size:16px; }
 .tabs { width:100%; height:15%; justify-content:space-around; }
 .tab { width:32%; height:100%; flex-direction:column; align-items:center; justify-content:center; }
 .txt { color:#ffffff; font-size:21px; }
@@ -24,8 +24,8 @@
 .black { font-size:24px; font-weight:bold; color:#000000; }
 .dial { width:100%; height:48%; }
 .face { width:100%; height:100%; object-fit:fill; }
-.readout { width:100%; height:100%; align-items:flex-end; justify-content:center; }
-.qty { font-size:42px; font-weight:bold; color:#ffffff; height:47%; text-align:center; }
+.readout { width:100%; height:100%; flex-direction:column; align-items:center; justify-content:flex-end; }
+.qty { font-size:42px; font-weight:bold; color:#ffffff; height:44%; text-align:center; }
 .adjust { width:100%; height:16%; align-items:center; justify-content:space-between; }
 .sign { width:15%; font-size:30px; color:#ffffff; text-align:center; }
 .cost { font-size:18px; color:#eeeeee; }
@@ -48,3 +48,12 @@
 .end { color:#ffce46; font-size:19px; text-align:right; width:100%; }
 .effect { color:#cccccc; font-size:18px; }
 .link { width:100%; text-align:center; font-size:21px; color:#3ef2bb; }
+
+.pointer { width:100%; height:100%; flex-direction:column; }
+.guide { width:100%; height:18px; }
+.pin { width:17px; height:17px; border-radius:9px; border-width:2px; border-color:#ffffff; }
+.level { font-size:18px; }
+.buy:active { background-color:#22ae89; }
+.sell:active { background-color:#e24c5d; }
+.sign:active { color:#40efb8; }
+.tab:active { background-color:#16231f; border-radius:16px; }
