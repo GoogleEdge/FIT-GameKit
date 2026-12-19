@@ -1,10 +1,10 @@
 <div class="screen" style="background-color: {{bg}};">
  <div class="dash" if="{{overview}}">
-  <div class="topline" @click="hub">
-   <text class="heading">资产总览</text>
-   <image class="gear" src="/common/fin/gear.png"></image>
+  <div class="topline">
+   <text class="heading" @click="hub">Capital</text>
+   <text class="run" @click="clock">{{pace}}</text>
   </div>
-  <div class="balance" @click="clock">
+  <div class="balance" @click="news">
    <div class="caption"><text class="muted">总资产</text><text class="stamp">{{time}}</text></div>
    <text class="number" style="font-size: {{big}}px;">{{total}}</text>
    <div class="change"><text class="rate" style="color: {{ink}};">{{gain}}</text><text class="notice">{{note}}</text></div>
@@ -14,10 +14,12 @@
      <image class="stroke" style="height: {{seg.h}};" src="{{seg.src}}"></image>
     </div>
    </div>
+   <div class="activity"><div class="mark" for="{{(m,pt) in spark}}" style="height: {{pt.vol}};"></div></div>
   </div>
   <div class="tiles">
    <div class="tile" @click="quotes"><image class="glyph" src="/common/fin/trend.png"></image><text class="tileName">行情</text></div>
-   <div class="tile" @click="assets"><image class="glyph" src="/common/fin/purse.png"></image><text class="tileName">资产</text></div>
+   <div class="tile" @click="deal"><image class="glyph" src="/common/fin/trade.png"></image><text class="tileName">交易</text></div>
+   <div class="tile" @click="assets"><image class="glyph" src="/common/fin/case.png"></image><text class="tileName">持仓</text></div>
   </div>
  </div>
  <div class="screen" if="{{!overview}}">

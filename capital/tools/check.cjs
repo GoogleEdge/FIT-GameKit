@@ -36,10 +36,21 @@ for(let t=0;t<8;t++){
  z.type=t;z.trigger=t===3?999:0;z.limit=999;z.ext=0
  E.submit(u,z);assert.equal(u.pos.length,1)
 }
-let ui=moduleAt('pages/index/index',{$app:moduleAt("app",{market:E,storageKit:vault,charts:moduleAt("common/analytics")}),setTimeout,clearTimeout})
-Object.assign(ui,ui.data)
-ui.onInit();ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
-assert(ui.overview);assert.equal(ui.total,'¥10,000');assert.equal(ui.spark.length,10);ui.quotes();ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
+let url=''
+const router={replace(x){url=x.uri}}
+function init(app,path='pages/index/index'){
+ const u=moduleAt(path,{$app:app,router,setTimeout,clearTimeout})
+ Object.assign(u,u.data);u.onInit();return u
+}
+function app(){return moduleAt('app',{market:E,storageKit:vault,charts:moduleAt('common/analytics')})}
+let A=app(),ui=init(A)
+ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
+assert(ui.overview);assert.equal(ui.total,'¥10,000');assert.equal(ui.spark.length,10);ui.quotes();ui.choose(2)
+assert.equal(url,'pages/desk/desk')
+let desk=init(A,url);desk.buy();desk.begin({globalX:40});desk.drag({globalX:100});assert.notEqual(desk.qty,'1 股')
+desk.drag({globalX:40});desk.arm({globalX:48});desk.finish({globalX:150});assert.equal(A.bridge().w.pos.length,0)
+desk.arm({globalX:48});desk.finish({globalX:280});desk.finish({globalX:280});assert.equal(A.bridge().w.pos.length,1)
+ui=init(A);assert.match(ui.hint,/成交/)
 ui.assets();ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
 assert.equal(ui.rows[0].label,'金融市场')
 console.log('PASS engine, ledger, saves, navigation')
@@ -91,7 +102,7 @@ for(let mode=0;mode<4;mode++)for(let level=0;level<4;level++){
  for(let j=0;j<30;j++)E.step(u)
  assert(Number.isFinite(E.balance(u)))
 }
-ui.home();ui.choose(0);ui.choose(2);ui.choose(1)
+ui.home();ui.deal();desk=init(A,url);desk.details();ui=init(A);ui.choose(1)
 for(let i=0;i<18;i++)ui.advance()
 assert(ui.chart&&ui.bars.length===64)
 ui.styleChart();assert.equal(ui.styleName,'K 线')
@@ -121,13 +132,12 @@ assert.equal(pair.pos[0].q+pair.pos[1].q,0)
 for(let i=0;i<59;i++)E.step(pair)
 assert.equal(pair.pos.length,0)
 console.log('PASS paired carry entry and exit')
-const fresh=moduleAt('pages/index/index',{$app:moduleAt("app",{market:E,storageKit:vault,charts:moduleAt('common/analytics')}),setTimeout,clearTimeout})
-Object.assign(fresh,fresh.data)
-fresh.onInit();fresh.choose(2);fresh.choose(0)
+let B=app(),fresh=init(B)
+fresh.choose(2);fresh.choose(0)
 assert.equal(fresh.title,'Capital')
 fresh.jump(2);fresh.choose(3);fresh.choose(0);fresh.choose(1)
 assert.equal(fresh.rows.length,6)
 fresh.up();assert.equal(fresh.title,'Capital')
-fresh.home();fresh.choose(0);fresh.choose(2);fresh.choose(0);fresh.choose(0)
+fresh.home();fresh.deal();desk=init(B,url);desk.sell();assert(!desk.order);desk.details();fresh=init(B);fresh.choose(0);fresh.choose(0)
 fresh.jump(0);assert.match(fresh.title,/EQ10-/)
 console.log('PASS compact navigation, back, preview cancellation')

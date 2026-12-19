@@ -33,13 +33,13 @@ function open(w,i){
  return w.t>=w.a[i].halt&&(k===1||(d%7<5&&d%90!==59&&(k===2||s<2||(k===3&&s===2))))
 }
 function event(w,n,j){
- var c=w.c[j],x=[-1,2,-7,-3,4,2,-4,6,-10][n]
+ var c=w.c[j],before=n?c.shock:c.rate,x=[-1,2,-7,-3,4,2,-4,6,-10][n]
  if(n===0)c.rate=cut(c.rate+.5,0,20)
  if(n===5)w.a[j].halt=w.t+5
  c.shock=cut(c.shock+x,-15,12)
  w.c[(j+1)%3].shock+=x*.25
  w.industry[j]=cut(w.industry[j]+x,-10,10)
- push(w.news,[w.t,n,j],8);w.alarm=1;w.notice='经济快讯 · '+['加息','财政刺激','信贷危机','贸易摩擦','技术突破','停牌','灾害','泡沫','黑天鹅'][n]
+ push(w.news,[w.t,n,j,r(before),r(n?c.shock:c.rate)],8);w.alarm=1;w.notice='经济快讯 · '+['加息','财政刺激','信贷危机','贸易摩擦','技术突破','停牌','灾害','泡沫','黑天鹅'][n]
 }
 function macro(w){
  for(var j=0;j<3;j++){

@@ -1,0 +1,52 @@
+<div class="root">
+ <div class="head">
+  <div class="back" @click="back"><image class="icon" src="/common/fin/back.png"></image></div>
+  <text class="title" @click="details">{{title}}</text>
+  <text class="star" if="{{!order && !flash}}" @click="favorite">{{star}}</text>
+ </div>
+ <div class="body" if="{{!order && !flash}}">
+  <div class="quote" @click="details"><text class="price">{{price}}</text><text class="gain" style="color: {{ink}};">{{gain}}</text></div>
+  <div class="chart" @click="step">
+   <div class="bars">
+    <div class="c" for="{{(i,x) in bars}}">
+     <div style="width: 1px; height: {{x.gap}};"></div>
+     <div style="width: 2px; height: {{x.wick}}; background-color: {{x.color}};"></div>
+     <div style="width: 76%; height: {{x.body}}; background-color: {{x.color}};"></div>
+     <div style="width: 2px; height: {{x.tail}}; background-color: {{x.color}};"></div>
+    </div>
+   </div>
+   <div class="volume"><div class="v" for="{{(j,y) in bars}}"><div style="width: 80%; height: {{y.v}}; background-color: {{y.color}};"></div></div></div>
+   <text class="status">{{status}}</text>
+  </div>
+  <div class="tabs">
+   <div class="tab" @click="bars1"><text class="txt">分时</text><div class="on" if="{{n === 1}}"></div></div>
+   <div class="tab" @click="bars4"><text class="txt">日线</text><div class="on" if="{{n === 4}}"></div></div>
+   <div class="tab" @click="bars28"><text class="txt">周线</text><div class="on" if="{{n === 28}}"></div></div>
+  </div>
+  <div class="actions"><div class="buy" @click="buy"><text class="black">买入</text></div><div class="sell" @click="sell"><text class="black">卖出</text></div></div>
+ </div>
+ <div class="body" if="{{order}}">
+  <stack class="dial" @touchstart="begin" @touchmove="drag">
+   <image class="face" src="{{dial}}"></image>
+   <div class="readout"><text class="qty">{{qty}}</text></div>
+  </stack>
+  <div class="adjust"><text class="sign" @click="less">−</text><text class="cost">{{cost}}</text><text class="sign" @click="more">+</text></div>
+  <text class="fee">{{fee}}</text>
+  <stack class="slide" style="background-color: {{tint}};" @touchstart="arm" @touchmove="track" @touchend="finish" @touchcancel="cancel">
+   <div class="center"><text class="black">{{caption}}</text></div>
+   <div class="track"><div style="width: {{shift}}; height: 1px;"></div><div class="knob"><text class="arrow">»</text></div></div>
+  </stack>
+ </div>
+ <div class="report" if="{{flash}}">
+  <text class="stamp">{{stamp}}</text>
+  <text class="headline">{{headline}}</text>
+  <text class="delta">{{delta}}</text>
+  <div class="graph" if="{{graph}}">
+   <div class="half"><text class="point">{{old}}</text><div class="rule"></div><div if="{{!rise}}" class="space"></div></div>
+   <div class="stem"></div>
+   <div class="half"><text class="end">{{now}}</text><div class="rule"></div><div if="{{rise}}" class="space"></div></div>
+  </div>
+  <text class="effect">{{effect}}</text>
+  <text class="link" @click="details">查看影响  →</text>
+ </div>
+</div>

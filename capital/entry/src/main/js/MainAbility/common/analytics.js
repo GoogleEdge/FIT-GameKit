@@ -105,11 +105,11 @@ function dashboard(ui,v,w,msg,color){
  var t=String(Math.round(Math.abs(v))),a='',i,j,n=w.nav.length,points=[],out=[],lo=v,hi=v
  for(i=0;i<t.length;i++)a+=((i&&(t.length-i)%3===0)?',':'')+t.charAt(i)
  ui.total=(v<0?'-':'')+'¥'+a
- ui.big=a.length>11?23:a.length>8?29:37
+ ui.big=a.length>11?23:a.length>8?31:43
  var r=Math.round((v/w.start-1)*10000),f=Math.abs(r)%100
  ui.gain=(r<0?'-':r>0?'+':'')+Math.floor(Math.abs(r)/100)+'.'+(f<10?'0':'')+f+'%'
  ui.ink=color(r)
- ui.note=msg||w.notice||''
+ ui.note=msg||w.notice||day(w.t)
  // Last ten sessions plus the current mark, interpolated for short histories.
  for(i=0;i<=10;i++){
   var u=Math.max(0,n-10)+Math.min(n,10)*i/10
@@ -120,7 +120,7 @@ function dashboard(ui,v,w,msg,color){
  for(i=0;i<=10;i++)points[i]=hi===lo?4:Math.round(8*(hi-points[i])/(hi-lo))
  for(i=0;i<10;i++){
   var d=points[i+1]-points[i]
-  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',src:'/common/fin/s'+(d+8)+'.png'})
+  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',vol:(5+Math.abs(d)*9)+'%',src:'/common/fin/s'+(d+8)+'.png'})
  }
  ui.spark=out
 }
@@ -128,9 +128,10 @@ function extra(page,title,hint,w,E,countries,events,speed,bots,b,selected,add,li
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='news'){
  title='财经研究';hint='下次政策与事件 '+day(w.t+28-w.t%28)
+ if(w.news.length)add('最新快讯',events[w.news[w.news.length-1][1]],'flash',w.news.length-1)
  link('当前标的','research',E.name(w,s));link('经济日历','calendar');link('资产档案','past')
  for(i=0;i<3;i++){c=w.c[i];add(countries[i],'利率 '+pct(c.rate));add('增长 / 预期',num(c.g)+'/'+num(c.exp));add(['科技','工业','消费'][i]+'景气',num(w.industry[i]))}
- for(i=w.news.length-1;i>=0;i--){x=w.news[i];add(day(x[0])+' '+events[x[1]],countries[x[2]])}
+ for(i=w.news.length-1;i>=0;i--){x=w.news[i];add(day(x[0])+' '+events[x[1]],countries[x[2]],'flash',i)}
  }else if(page==='past'){
  title='资产档案'
  for(i=w.past.length-1;i>=0;i--){x=w.past[i];add(day(x[0])+' #'+x[2],['拆股','增发','收购','退市','到期','清盘','换币'][x[3]])}

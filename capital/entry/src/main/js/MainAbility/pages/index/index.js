@@ -1,3 +1,5 @@
+import router from '@system.router'
+var leaving=false
 var vault,analytics
 var E
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
@@ -14,7 +16,7 @@ var events=['央行加息','财政刺激','信贷危机','贸易摩擦','技术�
 function num(x){return String(Math.round(x*100)/100)}
 function pct(x){return num(x)+'%'}
 function day(t){return 'D'+(1+Math.floor(t/4))}
-function color(x){return (x>=0)!==!!reverse?'#70d2b2':'#ff7987'}
+function color(x){return (x>=0)!==!!reverse?'#40efb8':'#ff7987'}
 function add(label,value,act,arg,c){
  items.push({label:label,value:value===undefined?'':String(value),color:c||'#c0c0c0',a:act,n:arg})
 }
@@ -68,6 +70,7 @@ function tick(ui,count){
  }
  if(w.bankrupt){stop();root(ui,'broke');return}
  if(!running)job=0
+ if(auto&&!running&&page==='home'&&w.news.length&&w.news[w.news.length-1][0]===w.t&&!backlog)return desk(ui,w.news.length-1)
  draw(ui)
  if(w.t-lastSave>=40&&!locked){lastSave=w.t;save(ui,id,false)}
 }
@@ -193,14 +196,35 @@ function menu4(ui,title,hint){
 
  return [title,hint]
 }
+function desk(ui,n){
+ if(locked||leaving||!w)return
+ stop()
+ w.pref=[theme,dense,reverse,perf,speed,auto,landing,filter,screen]
+ $app.bridge({w:w,id:id,n:n,backlog:backlog,from:page,offset:offset,fav:fav})
+ leaving=true
+ router.replace({uri:'pages/desk/desk'})
+}
+function resume(ui){
+ var z=$app.bridge()
+ if(!z)return readSlots(ui)
+ $app.bridge(null)
+ w=z.w;id=z.id;lastSave=w.t;backlog=z.backlog;fav=z.fav
+ var p=w.pref
+ theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7];screen=p[8]
+ msg=z.msg||'';page=w.bankrupt?'broke':z.dest||'home'
+ offset=page===z.from?z.offset:0
+ if(page!=='home')stack=[['home',0]]
+ draw(ui)
+ if(z.msg)save(ui,id,false)
+}
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
  items=[]
  ui.lobby=page==='slots'
  ui.chart=page==='chart'||page==='nav'
- ui.bg='#000000';ui.accent=theme?'#ffcb72':'#70d2b2'
+ ui.bg='#000000';ui.accent=theme?'#ffcb72':'#40efb8'
  ui.overview=page==='home'&&!offset
- if(ui.overview)analytics.dashboard(ui,v,w,msg,color)
+ if(ui.overview){ui.pace=(running?'II ':'▶ ')+speed+'×';analytics.dashboard(ui,v,w,msg,color)}
  else ui.spark=[]
  ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
@@ -291,7 +315,8 @@ function action(ui,x){
  root(ui,'home');return save(ui,id,false)
  }
  if(a==='market'){fav=n;return go(ui,'market')}
- if(a==='select'){if(w.sel!==n){w.sel=n;w.h=[];E.bar(w)}return go(ui,'detail')}
+ if(a==='flash')return desk(ui,n)
+ if(a==='select'){if(w.sel!==n){w.sel=n;w.h=[];E.bar(w)}return desk(ui,-1)}
  if(a==='fav'){i=w.fav.indexOf(w.sel);if(i<0)w.fav.push(w.sel);else w.fav.splice(i,1)}
  if(a==='ticket'||a==='close'){o=a==='ticket'?E.ticket(w,w.sel):E.exit(w,w.pos[n]);return go(ui,'trade')}
  if(a==='send'){msg=E.submit(w,o);if(msg.indexOf('拒单')===0)return prevPage(ui);return root(ui,'home')}
@@ -312,7 +337,7 @@ function action(ui,x){
  if(w.sel!==b.i||w.h.length<2)msg='先选该资产并积累行情'
  else{locked=true;sim=E.replay(w,b);cursor=0;return test(ui)}
  }
- if(a==='shock')E.event(w,n,0)
+ if(a==='shock'){E.event(w,n,0);return desk(ui,w.news.length-1)}
  if(a==='play')return play(ui,0,0)
  if(a==='step')return tick(ui,1)
  if(a==='event')return play(ui,28-w.t%28,0)
@@ -326,15 +351,17 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{overview:false,spark:[],total:'',gain:'',big:36,ink:'#70d2b2',note:'',lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#000000',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
- onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();readSlots(this)},
+ data:{pace:'',overview:false,spark:[],total:'',gain:'',big:36,ink:'#40efb8',note:'',lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#000000',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
+ onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();leaving=false;resume(this)},
  onShow:function(){
  hidden=false
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
  hiddenAt=0;if(!locked)draw(this)
  },
- onHide:function(){hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
+ onHide:function(){if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){hidden=true;stop();sim=null},
+ deal:function(){desk(this,-1)},
+ news:function(){if(!locked){stop();if(w.news.length)desk(this,w.news.length-1);else go(this,'news')}},
  hub:function(){if(!locked){stop();go(this,'hub')}},
  quotes:function(){if(!locked)action(this,{a:'market',n:0})},
  assets:function(){if(!locked){stop();go(this,'portfolio')}},

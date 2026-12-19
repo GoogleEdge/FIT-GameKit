@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.googleedge.capital",
     "version": {
-      "code": 10003,
-      "name": "0.1.2"
+      "code": 10004,
+      "name": "0.1.3"
     },
     "vendor": "GoogleEdge"
   },
@@ -31,7 +31,7 @@
     "js": [
       {
         "pages": [
-          "pages/index/index"
+          "pages/index/index", "pages/desk/desk"
         ],
         "name": ".MainAbility"
       }

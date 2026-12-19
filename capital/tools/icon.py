@@ -63,3 +63,20 @@ for d in range(-8,9):
 im=Image.new('RGB',(1264,376),'black')
 ImageDraw.Draw(im).line([(44+98*i,y) for i,y in enumerate([303,248,277,182,223,145,174,80,119,66,100,51,18])],fill=palette[0],width=13,joint='curve')
 im.resize((316,94),Image.Resampling.LANCZOS).save(ui/'cover.png')
+palette[0]='#ffffff'
+glyph('case',0,[(10,10,10,5,22,5,22,10)],[(3,10,29,27)])
+glyph('trade',0,[(3,10,27,10,21,4),(29,22,5,22,11,28)])
+glyph('trend',0,[(3,21,12,12,17,17,29,5),(20,5,29,5,29,14),(5,28,5,25),(13,28,13,20),(21,28,21,23),(28,28,28,18)])
+# Bounded dial atlas. Only one frame is bound at a time.
+for k in range(17):
+    im=Image.new('RGB',(768,384))
+    d=ImageDraw.Draw(im)
+    def point(t,r):return (384-r*cos(t*pi/64),378-r*sin(t*pi/64))
+    for i in range(65):
+        col='#39f4bc' if i<=4*k else '#535353'
+        d.line([point(i,368),point(i,318 if i%8==0 else 342)],col,8 if i%8==0 else 4)
+        if i<64:d.line([point(i,368),point(i+1,368)],col,5)
+    x,y=point(k*4,284)
+    d.line([point(k*4,378),(x,y)],'white',11)
+    d.ellipse((x-12,y-12,x+12,y+12),fill='white')
+    im.resize((128,64),Image.Resampling.LANCZOS).save(ui/('dial%d.png'%k))
