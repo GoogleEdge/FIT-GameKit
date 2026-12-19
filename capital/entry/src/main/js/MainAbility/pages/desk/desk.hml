@@ -41,10 +41,10 @@
   <text class="stamp">{{stamp}}</text>
   <text class="headline">{{headline}}</text>
   <text class="delta">{{delta}}</text>
-  <div class="graph" if="{{graph}}">
-   <div class="half"><text class="point">{{old}}</text><div class="rule"></div><div if="{{!rise}}" class="space"></div></div>
-   <div class="stem"></div>
-   <div class="half"><text class="end">{{now}}</text><div class="rule"></div><div if="{{rise}}" class="space"></div></div>
+  <div class="graph">
+   <div class="half" if="{{graph}}"><text class="point">{{old}}</text><div class="rule"></div><div if="{{!rise}}" class="space"></div></div>
+   <div class="stem" if="{{graph}}"></div>
+   <div class="half" if="{{graph}}"><text class="end">{{now}}</text><div class="rule"></div><div if="{{rise}}" class="space"></div></div>
   </div>
   <text class="effect">{{effect}}</text>
   <text class="link" @click="details">查看影响  →</text>

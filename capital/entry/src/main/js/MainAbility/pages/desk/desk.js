@@ -15,9 +15,11 @@ function leave(dest,msg){
  router.replace({uri:'pages/index/index'})
 }
 function candles(ui,n){
+ clearTimeout(priceTimer)
  var a=w.h,groups=[],i,p,lo=1e20,hi=-1e20,m=1,prev=null
  for(i=0;i<a.length;i++){
   var h=a[i],bucket=Math.floor(h[0]/n)
+  if(!h[5]&&i&&h[1]===prev)continue
   if(!p||bucket!==p.b){
    var open=prev===null?h[1]:prev
    p={b:bucket,o:open,h:open,l:open,v:0}
@@ -35,7 +37,7 @@ function candles(ui,n){
   var top=Math.max(p.o,p.c),bottom=Math.min(p.o,p.c)
   out.push({gap:(hi===lo?37:2+Math.round((hi-p.h)*k))+'%',wick:Math.round((p.h-top)*k)+'%',body:Math.max(2,Math.round((top-bottom)*k))+'%',tail:Math.round((bottom-p.l)*k)+'%',v:Math.ceil(98*p.v/m)+'%',color:col(p.c-p.o)})
  }
- ui.bars=out;ui.n=n;ui.status=groups.length<2?'点此推进 6 小时':''
+ ui.bars=out;ui.n=n;ui.status=groups.length<2?'点此推进 6 小时':E.open(w,w.sel)?'交易中':'休市'
 }
 function show(ui){
  var a=w.a[w.sel]
@@ -52,6 +54,7 @@ function report(ui){
  ui.delta=x.length<5?'历史事件':(diff>0?'+':'')+(policy?diff+' BP':fmt(diff/100)+' 冲击值')
  ui.old=x.length<5?'':fmt(x[3])+unit;ui.now=x.length<5?'':fmt(x[4])+unit
  ui.rise=diff>0;ui.graph=x.length>=5&&diff!==0
+ if(ui.graph&&w.pref[3]){ui.graph=false;clearTimeout(priceTimer);priceTimer=setTimeout(function(){ui.graph=true},145)}
  ui.effect=['融资成本上升','内需获得支撑','信用压力加大','出口承压','生产效率改善','局部流动性下降','供应受阻','估值过热','风险偏好下降'][x[1]]
 }
 function update(ui,q){
@@ -61,7 +64,7 @@ function update(ui,q){
  ui.qty=String(q)+(E.kind(o.i)?' 份':' 股')
  ui.dial='/common/fin/dial'+Math.round(16*(q-1)/Math.max(1,limit-1))+'.png'
  ui.cost='预计金额   ¥'+fmt(q*r.price)
- ui.fee=(!E.open(w,o.i)?'休市待开盘':q>r.n?'分批成交':'市价')+' · 首批费用 '+fmt(r.fee)
+ ui.fee=!E.open(w,o.i)?'休市待开盘 · 费率 '+w.fee+' bp':!r.n?'等待流动性 · 费率 '+w.fee+' bp':(q>r.n?'分批成交':'市价')+' · 首批费用 '+fmt(r.fee)
  ui.shift='0%'
 }
 function order(ui,sell){
@@ -101,11 +104,19 @@ export default {
   if(!z){leaving=true;router.replace({uri:'pages/index/index'});return}
   w=z.w
   if(z.n>=0)report(this)
-  else show(this)
+  else {
+   show(this)
+   var ui=this,series=ui.bars
+   if(series.length>4&&w.pref[3]){
+    ui.bars=series.slice(0,3)
+    priceTimer=setTimeout(function(){ui.bars=series},125)
+   }
+  }
  },
  onHide:function(){
   clear()
   if(!leaving&&!busy){
+   this.shift='0%'
    hidden=Date.now();busy=true;w.stamp=hidden-z.backlog*60000
    $app.saves().save(z.id,w,function(ok){busy=false;if(!ok)w.notice='保存失败'})
   }

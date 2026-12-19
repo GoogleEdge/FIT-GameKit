@@ -141,3 +141,29 @@ fresh.up();assert.equal(fresh.title,'Capital')
 fresh.home();fresh.deal();desk=init(B,url);desk.sell();assert(!desk.order);desk.details();fresh=init(B);fresh.choose(0);fresh.choose(0)
 fresh.jump(0);assert.match(fresh.title,/EQ10-/)
 console.log('PASS compact navigation, back, preview cancellation')
+for(let i=0;i<9;i++){
+ const a=app(),u=E.world(42,0,1,10000,0)
+ u.pref=[0,0,0,1,1,1,0,0,0]
+ E.event(u,i,0);a.bridge({id:1,w:u,backlog:0,n:0,from:'home'})
+ const f=init(a,'pages/desk/desk')
+ assert(f.flash);assert(Number.isFinite(u.news[0][3]))
+ console.log(i,f.headline,f.delta,f.old,f.now)
+ f.details();assert.equal(init(a).title,'财经研究')
+}
+for(let seed=1;seed<=50;seed++){
+ const a=app(),u=E.world(seed,0,1,10000,0)
+ u.pref=[0,0,0,1,1,1,0,0,0]
+ a.bridge({id:1,w:u,backlog:0,n:-1,from:'home'})
+ let q=init(a,'pages/desk/desk')
+ q.buy();q.more();q.arm({globalX:55});q.finish({globalX:305})
+ assert.equal(u.pos[0].q,2)
+ q=init(a,'pages/desk/desk')
+ q.sell();q.arm({globalX:58});q.finish({globalX:310})
+ assert.equal(u.pos[0].q,1)
+ q=init(a,'pages/desk/desk')
+ for(let i=0;i<64;i++)E.step(u)
+ q.bars28();assert(q.bars.length>=3)
+ q.bars4();assert(q.bars.length>=10)
+ q.bars1();assert.equal(q.bars.length,Math.min(24,u.h.filter((v,i)=>!i||v[5]||v[1]!==u.h[i-1][1]).length))
+}
+console.log('PASS 50 seeds, spot buy and partial sale, calendar grouping')

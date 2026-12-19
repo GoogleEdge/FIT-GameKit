@@ -1,5 +1,5 @@
 import router from '@system.router'
-var leaving=false
+var leaving=false,reveal=null
 var vault,analytics
 var E
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
@@ -200,7 +200,7 @@ function desk(ui,n){
  if(locked||leaving||!w)return
  stop()
  w.pref=[theme,dense,reverse,perf,speed,auto,landing,filter,screen]
- $app.bridge({w:w,id:id,n:n,backlog:backlog,from:page,offset:offset,fav:fav})
+ $app.bridge({w:w,id:id,n:n,t:w.t,backlog:backlog,from:page,offset:offset,fav:fav})
  leaving=true
  router.replace({uri:'pages/desk/desk'})
 }
@@ -215,7 +215,7 @@ function resume(ui){
  offset=page===z.from?z.offset:0
  if(page!=='home')stack=[['home',0]]
  draw(ui)
- if(z.msg)save(ui,id,false)
+ if(z.msg||z.t!==w.t)save(ui,id,false)
 }
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
@@ -223,8 +223,20 @@ function draw(ui){
  ui.lobby=page==='slots'
  ui.chart=page==='chart'||page==='nav'
  ui.bg='#000000';ui.accent=theme?'#ffcb72':'#40efb8'
+ var entering=!ui.overview
+ clearTimeout(reveal)
  ui.overview=page==='home'&&!offset
- if(ui.overview){ui.pace=(running?'II ':'▶ ')+speed+'×';analytics.dashboard(ui,v,w,msg,color)}
+ if(ui.overview){ui.pace=(running?'II ':'▶ ')+speed+'×';analytics.dashboard(ui,v,w,msg,color)
+ if(entering&&w.nav.length>1&&perf&&!running){
+  var curve=ui.spark,count=3
+  var trace=function(){
+   ui.spark=curve.slice(0,count)
+   count+=3
+   if(count<14)reveal=setTimeout(trace,55)
+  }
+  trace()
+ }
+ }
  else ui.spark=[]
  ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
@@ -358,8 +370,8 @@ export default {
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
  hiddenAt=0;if(!locked)draw(this)
  },
- onHide:function(){if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
- onDestroy:function(){hidden=true;stop();sim=null},
+ onHide:function(){clearTimeout(reveal);if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
+ onDestroy:function(){clearTimeout(reveal);hidden=true;stop();sim=null},
  deal:function(){desk(this,-1)},
  news:function(){if(!locked){stop();if(w.news.length)desk(this,w.news.length-1);else go(this,'news')}},
  hub:function(){if(!locked){stop();go(this,'hub')}},

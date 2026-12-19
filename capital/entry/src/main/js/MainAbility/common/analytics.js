@@ -109,7 +109,7 @@ function dashboard(ui,v,w,msg,color){
  var r=Math.round((v/w.start-1)*10000),f=Math.abs(r)%100
  ui.gain=(r<0?'-':r>0?'+':'')+Math.floor(Math.abs(r)/100)+'.'+(f<10?'0':'')+f+'%'
  ui.ink=color(r)
- ui.note=msg||w.notice||day(w.t)
+ ui.note=msg||w.notice||''
  // Last ten sessions plus the current mark, interpolated for short histories.
  for(i=0;i<=10;i++){
   var u=Math.max(0,n-10)+Math.min(n,10)*i/10
@@ -120,7 +120,7 @@ function dashboard(ui,v,w,msg,color){
  for(i=0;i<=10;i++)points[i]=hi===lo?4:Math.round(8*(hi-points[i])/(hi-lo))
  for(i=0;i<10;i++){
   var d=points[i+1]-points[i]
-  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',vol:(5+Math.abs(d)*9)+'%',src:'/common/fin/s'+(d+8)+'.png'})
+  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',vol:(9+Math.abs(d)*11)+'%',src:'/common/fin/s'+(d+8)+'.png'})
  }
  ui.spark=out
 }
