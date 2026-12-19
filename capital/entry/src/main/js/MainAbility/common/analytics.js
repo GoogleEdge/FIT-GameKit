@@ -94,6 +94,9 @@ function decorate(row,page,theme,E){
  if(a==='select')k=['market','coin','trade','bars','orders','wallet'][E.kind(n)]
  if(a==='set')k=n==='money'||n==='amount'?'coin':n==='mode'?'flag':'settings'
  if(!a&&page==='risk')k='bars'
+ if(!a&&page==='preview')k=row.label==='费用 / 首批'?'coin':row.label==='预计成交价'?'market':row.label==='到期日'?'time':row.label==='杠杆'?'alert':'orders'
+ if(!a&&page==='research')k='bars'
+ if(a==='set'&&n==='filter')k='market'
  row.icon='/common/fin/'+k+'.png'
  row.skin='/common/fin/'+(a==='send'||a==='start'||a==='leave'?'focus':theme?'warm':'card')+'.png'
  if(a&&row.color==='#c0d4eb')row.color=k==='alert'?'#ff9080':theme?'#ffd286':'#65ead6'

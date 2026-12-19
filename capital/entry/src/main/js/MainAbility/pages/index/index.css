@@ -2,7 +2,7 @@
 .head { width:91%; height:13%; align-items:center; justify-content:space-between; }
 .badge { width:44px; height:44px; background-color:#24435d; border-radius:22px; align-items:center; justify-content:center; }
 .symbol { width:26px; height:26px; }
-.title { width:56%; text-align:center; color:#f3f7ff; font-size:21px; }
+.title { width:48%; margin-left:10%; text-align:center; color:#f3f7ff; font-size:20px; }
 .clock { width:27%; text-align:right; font-size:15px; }
 .strip { width:95%; height:7%; font-size:16px; text-align:center; }
 .list { width:94%; height:66%; flex-direction:column; justify-content:space-around; }
@@ -20,3 +20,4 @@
 .content:active { background-color:#234761; border-radius:22px; }
 .plot { width:100%; height:78%; align-items:center; justify-content:center; background-color:#101f32; border-radius:14px; }
 .col { height:100%; align-items:center; flex-direction:column; }
+.cover { width:100%; height:36%; object-fit:contain; }

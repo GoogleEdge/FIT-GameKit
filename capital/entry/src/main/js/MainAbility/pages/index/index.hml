@@ -6,6 +6,7 @@
  </div>
  <text class="strip" @click="info" style="color: {{accent}};">{{hint}}</text>
  <div class="list" if="{{!chart}}">
+  <image if="{{lobby}}" class="cover" src="/common/fin/cover.png"></image>
   <stack class="card" for="{{(j,item) in rows}}" style="height: {{rh}};" @click="choose(j)">
    <image class="glass" src="{{item.skin}}"></image>
    <div class="content">

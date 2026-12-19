@@ -67,3 +67,29 @@ glyph('news',1,[(9,10,23,10),(9,16,23,16),(9,22,17,22)],[(4,4,28,28)])
 glyph('home',0,[(2,15,16,3,30,15),(6,12,6,28,13,28,13,19,19,19,19,28,26,28,26,12)])
 glyph('ok',0,[(9,16,14,21,24,10)],circles=[(2,2,30,30)])
 glyph('logo',0,[(26,8,22,5,12,5,5,12,5,20,12,27,22,27,26,23),(13,20,13,16),(18,20,18,12),(23,20,23,9)])
+
+# Illustrated opening screen only. Market charts are generated from actual game samples.
+def cover():
+    im=Image.new('RGBA',(1264,376),'#0b1728')
+    d=ImageDraw.Draw(im)
+    for x in range(64,1240,96):
+        d.line((x,20,x,352),fill='#172d40',width=3)
+    for y in range(44,364,76):
+        d.line((24,y,1236,y),fill='#172d40',width=3)
+    close=[70,64,69,54,51,62,55,43,47,58,52,39,32,41,29,35,25,16,27,38,29,23,26,14]
+    last=74
+    for j,n in enumerate(close):
+        x=45+51*j
+        ink='#56e8c1' if n<last else '#ff827d'
+        y,z=sorted([last*4,n*4])
+        d.line((x,y-16-j%4*5,x,z+14+j%3*5),fill=ink,width=5)
+        d.rounded_rectangle((x-12,y,x+12,z),radius=4,fill=ink)
+        last=n
+    for col,offset in [('#71adff',3),('#f6cb7a',6)]:
+        points=[]
+        for j in range(len(close)):
+            seq=close[max(0,j-offset):j+1]
+            points.append((45+51*j,int(sum(seq)*4/len(seq))+offset*8))
+        d.line(points,fill=col,width=5,joint='curve')
+    im.resize((316,94),Image.Resampling.LANCZOS).save(ui/'cover.png')
+cover()

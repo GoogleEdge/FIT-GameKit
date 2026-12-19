@@ -87,8 +87,6 @@ function menu0(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='slots'){
  for(i=0;i<3;i++)add('世界 0'+(i+1),slots[i],'slot',i+1)
- add('新手提示','先选空位')
- add('本地存档','自动保存')
  }else if(page==='new'){
  title='创建世界';hint='空位 0'+id+' · 点选调整'
  add('开始游戏','确认','start');set('模式',modes[mode],'mode');set('难度',levels[diff],'diff');set('初始资金',money,'money');set('世界种子',seed,'seed')
@@ -101,7 +99,7 @@ function menu0(ui,title,hint){
  add('金融市场',E.name(w,s),'market',0);add('自选行情',w.fav.length,'market',1)
  if(!landing)link('我的组合','portfolio',num(v))
  link('订单管理','orders',String(w.orders.length));link('银行信用','bank','分 '+E.credit(w))
- link('财经研究','news');link('量化策略','bots',w.bots.length+'/3');link('时间控制','time');link('游戏设置','settings');link('存档管理','save')
+ link('财经研究','news');link('量化策略','bots',w.bots.length+'/3');link('交易日历','calendar');link('游戏设置','settings');link('存档管理','save')
  link('生涯档案','record');link('操作指南','help');link('金融词典','dict')
  if(w.mode===3)link('沙盒工具','sandbox')
  if(backlog)link('离线结算','catchup')
@@ -228,9 +226,10 @@ function menu4(ui,title,hint){
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
  items=[]
+ ui.lobby=page==='slots'
  ui.chart=page==='chart'||page==='nav'
  ui.bg=theme?'#10141a':'#0b1728';ui.accent=theme?'#ffcb72':'#6bf2cf'
- ui.rh=dense?'15%':'18%';ui.font=dense?16:18
+ ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
  var labels=menu0(ui,title,hint)
  title=labels[0];hint=labels[1]
@@ -241,12 +240,10 @@ function draw(ui){
  for(i=0;i<visible.length;i++)analytics.decorate(visible[i],page,theme,E)
  ui.rows=visible
  ui.backIcon='/common/fin/'+(page==='home'||page==='slots'?'logo':'back')+'.png'
- ui.left=offset?'上一页':page==='slots'?'指南':page==='home'?'推进':!w?'世界':page==='time'||page==='calendar'?'推进':page==='trade'||page==='preview'||page==='new'?'取消':page==='broke'?'清算':'时间'
- ui.middle=page==='home'?'时间':page==='slots'?'词典':'返回'
- ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='slots'?'刷新':w?'主页':page==='help'?'词典':'指南'
+ ui.left=offset?'上一页':page==='slots'?'指南':page==='home'||page==='time'||page==='calendar'?'推进':page==='trade'||page==='preview'||page==='new'?'取消':w?'时间':'世界'
+ ui.middle=page==='home'?'时间':page==='slots'?'刷新':w?'主页':'返回'
+ ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='slots'||page==='help'&&!w?'词典':!w?'指南':page==='portfolio'?'持仓':'组合'
  if(ui.chart)analytics.plot(ui,w,page,style,span,color)
- if(page==='slots'){ui.left='指南';ui.middle='刷新';ui.right='词典'}
- if(page!=='home'&&page!=='slots'&&ui.middle==='返回'&&w){ui.middle='主页';if(ui.right==='主页')ui.right=page==='portfolio'?'持仓':'组合'}
  ui.nav=[{t:ui.left,c:'#ddecff'},{t:ui.middle,c:ui.accent},{t:ui.right,c:'#ddecff'}]
 }
 function adjust(k){
@@ -356,7 +353,7 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
+ data:{lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
  onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();readSlots(this)},
  onShow:function(){
  hidden=false
@@ -380,7 +377,9 @@ export default {
  info:function(){if(!locked&&page==='home'){stop();go(this,'risk')}},
  prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}else if(page==='slots')go(this,'help')
  else if(page==='home'||page==='time'||page==='calendar'){stop();tick(this,1)}
- else if(page==='trade'||page==='preview'||!w||page==='new'||page==='broke')this.home()
+ else if(page==='trade'||page==='new')this.back()
+ else if(page==='preview'){stack.pop();this.back()}
+ else if(!w||page==='broke')this.home()
  else this.clock()},
  next:function(){if(locked)return;var n=dense?6:5;if(offset+n<items.length){offset+=n;draw(this)}else if(offset){offset=0;draw(this)}else if(page==='slots')readSlots(this);else if(w)this.home();else root(this,page==='help'?'dict':'help')},
  back:function(){if(locked)return;stop();if(page==='broke')return;if(page==='home')go(this,'time');else if(page==='slots')go(this,'dict');else prevPage(this)},
