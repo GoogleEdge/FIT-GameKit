@@ -25,6 +25,6 @@
 
 <!--catalog-->
 
-### 方寸都市 · 0.3.3
+### 方寸都市 · 0.3.4
 
 [游戏和操作指南](games/pocket-city/README.md) · [构建与下载](https://github.com/GoogleEdge/FIT-GameKit/releases)

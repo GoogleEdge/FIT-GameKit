@@ -382,6 +382,14 @@ function scan(c) {
   for (j = 0; j < 10; j++) upkeep += fees[j];
   traffic = floor(traffic / max(1, count));
   pollution = floor(pollution / max(1, count));
+  // Static land and network totals survive days without tile changes.
+  c.totals = [cap,jobs,shops,ind,special,fees,bad,traffic,pollution,cover,sum,upkeep];
+  economy(c);
+}
+function economy(c) {
+  var s=c.s, t=c.totals, cap=t[0], jobs=t[1], shops=t[2], ind=t[3],
+    special=t[4], fees=t[5], bad=t[6], traffic=t[7], pollution=t[8],
+    cover=t[9], sum=t[10], upkeep=t[11], i;
   jobs += ind + min(shops, 10 + floor(s.pop * 0.65));
   var workers = floor(s.pop * 0.6),
     filled = min(workers, jobs),
@@ -449,6 +457,7 @@ function event(c) {
       if (e === 4 ? t >= 30 && t < 40 : t >= 12 && t < 30) break;
     }
     if (j === 4096) return;
+    if (e !== 3) c.changed = true;
     if (e === 3) s.pop = floor(s.pop * 0.9);
     else if (e === 4) {
       put(c.a, i, (floor(get(c.a, i) / 100) % 10) * 101);
@@ -473,6 +482,7 @@ function tick(c) {
   var s = c.s,
     a = c.a;
   if (!c.m || c.dirty) scan(c);
+  c.changed = false;
   var m = c.m;
   c.undo = null;
   s.day++;s.damage=0;
@@ -487,15 +497,15 @@ function tick(c) {
   if (s.guide === 6 && m.inc[0]) s.guide = 0;
   s.rank = max(s.rank, min(6, floor(Math.sqrt(s.pop / 40)), s.mood >= 45 && m.balance >= 0 ? 6 : 1));
   for (var u = 0; u < c.blocks.length * 64; u++) {
+    var t = a[c.blocks[u >> 6]][u & 63] % 100;
+    if (t < 12 || t >= 30) continue;
     var i = grid.position(c.blocks[u >> 6], u & 63);
     if (i % 3 !== s.day % 3) continue;
-    var t = get(a, i) % 100;
-    if (t < 12 || t >= 30) continue;
     var l = level(t),
       d = m.demand[floor((t - 12) / 6)],
       good = supply(c, i, 0)>=95 && supply(c, i, 1)>=95 && value(c, i, 11) > 28;
-    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) put(a, i, get(a, i) + 1);
-    else if (l && (!good || !d) && rand(s) < 220) put(a, i, get(a, i) - 1);
+    if (good && d > l * 6 && l < 5 && rand(s) < 300 + d * 6) { put(a, i, get(a, i) + 1); c.changed = true; }
+    else if (l && (!good || !d) && rand(s) < 220) { put(a, i, get(a, i) - 1); c.changed = true; }
   }
   if (s.day % 30 === 0) s.boom = ((rand(s) % 11) - 5) * (1 + s.d);
   s.boom += s.boom > 0 ? -1 : s.boom < 0 ? 1 : 0;
@@ -527,9 +537,124 @@ function tick(c) {
     m.cover[8],
   ]);
   if (s.hist.length > 16) s.hist.shift();
-  scan(c);
+  if (c.changed || c.dirty || !c.totals) scan(c);
+  else economy(c);
+}
+var groups = '道路 分区 电力 供水 教育 医疗 治安 消防 交通 绿化 环卫 产业 地标 拆除 平整 撤销'.split(
+  ' ',
+);
+var metrics =
+  '人口 收入 支出 住宅需求 商业需求 工业需求 就业 满意 教育 净迁入 医疗 治安 消防 公交 绿化 环卫'.split(
+    ' ',
+  );
+var sections = [
+  [8, 9, 10, 11, 60, 61, 62, 63, 64],
+  [12, 18, 24],
+  [30, 31, 35, 36, 32, 33, 34, 37, 38, 39],
+  [],
+  [],
+  [],
+  [],
+];
+function range(a, b) {
+  var out = [];
+  for (var i = a; i <= b; i++) out.push(i);
+  return out;
+}
+sections[3] = range(40, 59);
+sections[4] = range(65, 74);
+sections[5] = range(75, 79);
+sections[6] = range(80, 84);
+function coord(i) {
+  return (i % 64) + ',' + floor(i / 64);
+}
+function finance(c) {
+  var s = c.s,
+    m = c.m,
+    a = [
+      '每日净额 ' + m.balance,
+      '明日预计 ' + (s.cash + m.balance),
+      '借款 1000 · 上限6000',
+      '偿还 500 · 欠' + s.loan,
+      '本息 ' + m.pay + ' + ' + m.interest,
+    ];
+  for (var i = 0; i < 3; i++) a.push(['住宅', '商业', '工业'][i] + '税 ' + s.tax[i] + '% 收' + m.inc[i]);
+  a.push('特许收入 ' + m.inc[3], '补助 ' + m.inc[4]);
+  for (i = 0; i < 9; i++) a.push(groups[i + 2] + ' ' + s.budget[i] + '% 费' + m.fees[i]);
+  a.push('产业地标费 ' + m.fees[9], '上日净额 ' + (s.lastNet || 0), '灾害修复 ' + (s.damage || 0));
+  return a;
+}
+function advice(c, targets) {
+  var m = c.m,
+    a = [];
+
+
+  function flag(text, l, low) {
+    var n = -1,
+      best = low ? 101 : -1;
+    for (var j = 0; j < 64; j++) {
+      var z = c.z[j],
+        q = (j % 8) * 8 + floor(j / 8) * 512 + 260,
+        f = value(c, q, l);
+      if (z[0] + z[1] && (low ? f < best : f > best)) {
+        best = f;
+        n = q;
+      }
+    }
+    targets.push([n, l]);
+    a.push((n < 0 ? '' : coord(n) + ' ') + text);
+  }
+  if (m.bad >= 0) {
+    var net = floor(get(c.a, m.bad) / 1000) * 3;
+    var power = value(c, m.bad, 2) < 100;
+    targets.push([m.bad, power ? 2 : 3]);
+    a.push(coord(m.bad) + (net ? (power ? ' 缺电·补电站' : ' 缺水·增水塔') : ' 断路·接主网'));
+  }
+  if (m.cap <= c.s.pop + 4) flag('住宅满·扩建', 9, false);
+  if (m.traffic > 50) flag('拥堵·加公交', 1, false);
+  if (m.unemp > 20) flag('失业·补岗位', 10, true);
+  if (m.balance < 0) {
+    targets.push(null);
+    a.push('赤字·调整预算');
+  }
+  if (m.poll > 30) flag('污染·加绿化', 4, false);
+  for (var j = 2; j <= 5; j++) if (m.cap && m.cover[j] < 45) flag('补建' + groups[j + 2], j + 3, true);
+  return a.length ? a : ['各项运行平稳'];
+}
+function stats(c) {
+  var m = c.m,
+    a = [
+      c.s.pop + '人 / 容量 ' + m.cap,
+      '就业 ' + m.filled + ' / ' + m.jobs,
+      '失业率 ' + m.unemp + '%',
+      '满意 ' + m.mood + ' 污染 ' + m.poll,
+      '拥堵 ' + m.traffic + '%',
+    ];
+  for (var i = 0; i < metrics.length; i++) a.push('趋势 · ' + metrics[i]);
+  for (i = 2; i <= 8; i++) a.push(groups[i + 2] + '覆盖 ' + m.cover[i] + '%');
+  return a;
+}
+function graph(c, i) {
+  var h = c.s.hist,
+    a = [],
+    maxV = 1,
+    minV = 0,
+    j;
+  for (j = 0; j < h.length; j++) {
+    maxV = max(maxV, h[j][i] || 0);
+    minV = min(minV, h[j][i] || 0);
+  }
+  for (var y = 4; y >= 0; y--) {
+    var line = '';
+    for (j = 0; j < h.length; j++)
+      line += floor((4 * ((h[j][i] || 0) - minV)) / (maxV - minV)) === y ? '●' : '·';
+    a.push(line);
+  }
+  return [metrics[i] + ' ' + minV + '~' + maxV, a];
 }
 export default {
+  coord: coord, sections: sections, metricCount: metrics.length,
+  finance: finance, stats: stats, graph: graph, advice: advice,
   step: step,
   get: get,
   create: create,

@@ -163,14 +163,19 @@ function flush(){
  }
  assert.fail('sliced work did not finish')
 }
-const page=read(root+'pages/index/index.js',{$app:{engine:()=>g,saves:()=>vault},device:{getInfo:function(){}},Date:{now:()=>now},
+const page=read(root+'pages/index/index.js',{storage:{get:o=>o.success(db[o.key]||''),set:o=>{db[o.key]=o.value;o.success()}},$app:{engine:()=>g,saves:()=>vault},device:{getInfo:function(){}},Date:{now:()=>now},
  setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},
  clearTimeout:id=>timers.delete(id)})
 Object.assign(page,page.data)
 page.onInit();page.onShow()
 function has(action){return page.pics.concat(page.labels).some(b=>b.a===action)}
 assert(has('new')&&!has('continue')&&!has('cities'))
-page.press('prefs');assert(!page.rows.some(t=>/城市/.test(t)));page.back()
+page.press('prefs');assert(!page.rows.some(t=>/城市/.test(t)))
+for (const i of [2,0,1]) {
+ page.press('r'+i);assert.equal(db['pc.quality'],String(i));assert(page.title.includes(['省电','均衡','高清'][i]))
+ assert(page.labels.some(b=>b.a==='r'+i&&b.t==='已选'))
+}
+page.back()
 page.press('help');page.back()
 page.press('new');page.press('next')
 const originalSeed=page.rows[0]
@@ -188,14 +193,16 @@ page.tap(24);page.tap(31);assert.match(page.hint,/花费 96/)
 page.press('b0');flush();assert.match(page.title,/9404/)
 assert.equal(page.tiles.length,48)
 for (const b of page.tiles) assert(fs.existsSync(root+b.src.slice(1)))
+const beforeSelect=page.tiles;page.tap(27)
 page.tap(28)
+assert.strictEqual(beforeSelect,page.tiles);assert(!page.tiles[27].edge)
 assert(page.tiles[28].edge>0 && page.tiles[28].src.startsWith('/common/t/c'))
 assert.match(page.hint,/道路/)
 page.press('b1');page.press('t0');flush();assert.match(page.title,/9500/)
 page.press('stats');page.back();assert(page.map)
 page.press('b1');page.press('t4');page.back();assert(has('t5'));page.press('t5')
 assert.match(page.hint,/街区/);assert.equal(page.tiles.length,0);assert.equal(page.cells.length,64)
-page.tap(36);assert.equal(page.cells.length,0);assert.equal(page.tiles.length,48)
+page.tap(36);assert(!has('t5'));assert.equal(page.cells.length,0);assert.equal(page.tiles.length,48)
 page.home();page.press('admin');assert(page.rows.includes('立即保存'));assert(!has('admin'))
 page.choose(3);page.choose(0);assert(page.rows.includes('城市改名'));page.choose(4);page.choose(1);page.back();page.back();page.back()
 page.onHide()
@@ -205,6 +212,17 @@ page.onShow();flush()
 assert(page.badge.startsWith('D12 '))
 page.onHide();page.onShow();flush()
 assert(page.badge.startsWith('D12 '))
+const oldPics=page.pics
+page.speed();assert(page.badge.includes('1×'))
+now+=4000
+let run=Array.from(timers).find(x=>x[1].ms>=100);assert(run)
+timers.delete(run[0]);run[1].fn()
+assert(page.badge.startsWith('D13 '));
+const nightTiles=page.tiles
+now+=4000;run=Array.from(timers).find(x=>x[1].ms>=100);timers.delete(run[0]);run[1].fn()
+assert(page.badge.startsWith('D14 '));assert.strictEqual(page.tiles,nightTiles);assert.strictEqual(page.pics,oldPics)
+page.speed();assert(page.badge.includes('停'));assert(!timers.size)
+page.speed();page.press('b2');assert.equal(page.title,'市政大厅');page.back();page.speed()
 page.home();page.press('admin');page.choose(1)
 page.choose(3);page.choose(4);page.choose(0)
 assert.equal(db['pc.slot.0'].substring(1),'揭东')
