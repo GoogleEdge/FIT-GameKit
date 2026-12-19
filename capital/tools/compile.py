@@ -35,7 +35,10 @@ with TemporaryDirectory() as work:
   if status.returncode:
    print('diagnostics',flush=True)
    for line in f.read_text().splitlines():
-    if len(line)>500:print(line[:4600],flush=True)
+    if len(line)>500:
+      probe=Path(work)/'single.js'
+      probe.write_text(line)
+      print('isolated line',len(line),line[:90],subprocess.run([str(sdk/'bin/jerry'),'--parse-only',str(probe)]).returncode,flush=True)
    status.check_returncode()
  dest=Path('out')
  dest.mkdir(exist_ok=True)

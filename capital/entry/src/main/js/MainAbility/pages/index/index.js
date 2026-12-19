@@ -150,45 +150,14 @@ function menu1(ui,title,hint){
  return [title,hint]
 }
 function menu2(ui,title,hint){
- return analytics.accounts(page,title,hint,w,E,orders,banks,amount,from,to,add,link,set,color)||menu3(ui,title,hint)
-}
-function menu3(ui,title,hint){
- var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
- if(page==='news'){
- title='财经研究';hint='下次政策与事件 '+day(w.t+28-w.t%28)
- link('当前标的','research',E.name(w,s));link('经济日历','calendar');link('资产档案','past')
- for(i=0;i<3;i++){c=w.c[i];add(countries[i],'利率 '+pct(c.rate));add('增长 / 预期',num(c.g)+'/'+num(c.exp));add(['科技','工业','消费'][i]+'景气',num(w.industry[i]))}
- for(i=w.news.length-1;i>=0;i--){x=w.news[i];add(day(x[0])+' '+events[x[1]],countries[x[2]])}
- }else if(page==='past'){
- title='资产档案'
- for(i=w.past.length-1;i>=0;i--){x=w.past[i];add(day(x[0])+' #'+x[2],['拆股','增发','收购','退市','到期','清盘','换币'][x[3]])}
- }else if(page==='calendar'||page==='time'){
- title='交易日历';hint='周'+['一','二','三','四','五','六','日'][Math.floor(w.t/4)%7]+' · 每日四时段'
- add('下一交易日','跳转','day');add('下次事件',day(w.t+28-w.t%28),'event');add('推进一档','6 小时','step');set('倍速',speed+'x','speed');add('连续推进','启动','play')
- add('休市日','周六日');add('法定休市',day(w.t+(236-w.t%360+360)%360));add('数字资产','全天')
- }else if(page==='bots'){
- title='量化策略';hint='点策略管理 · 最多 3 个'
- for(i=0;i<w.bots.length;i++){x=w.bots[i];add(bots[x.type]+' '+E.name(w,x.i),x.active?'运行':'暂停','edit',i)}
- if(w.bots.length<3)add('新建策略',E.name(w,s),'bot')
- }else if(page==='bot'){
- title=E.name(w,b.i);hint='已实现 '+num(b.gain)+' · 只用历史样本'
- if(selected<0)set('策略',bots[b.type],'strategy')
- else add(bots[b.type],b.active?'暂停':'恢复','toggle')
- set('仓位上限',b.cap,'cap');set('阈值',pct(b.type===7?b.threshold/10:b.threshold),'threshold')
- if(b.type===7)add('双腿','现货+期货')
- if(b.type===8){set('时段涨幅',b.op?'< 阈值':'> 阈值','op');set('组合',b.logic?'或':'且','logic');set('估值',b.second?'高估':'低估','second');set('执行',b.act?'平仓':'买入','act')}
- add('历史回测',w.h.length+' 样本','test')
- if(selected<0)add('启用策略','确认','enable')
- else add('移除策略','保留持仓','remove')
- }else return menu4(ui,title,hint)
- return [title,hint]
+ return analytics.accounts(page,title,hint,w,E,orders,banks,amount,from,to,add,link,set,color)||analytics.extra(page,title,hint,w,E,countries,events,speed,bots,b,selected,add,link,set)||menu4(ui,title,hint)
 }
 function menu4(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='settings'||page==='sandbox'){
  title=page==='settings'?'偏好设置':'沙盒工具'
  if(page==='settings'){
- set('主题',theme?'琥珀':'薄荷','theme');set('每页行数',dense?6:5,'dense');set('上涨颜色',reverse?'红':'绿','reverse');set('性能',['节能','均衡','高性能'][perf],'perf');set('离线模拟',w.offline?'开启':'关闭','offline');set('事件暂停',auto?'开启':'关闭','auto');set('首页首项',landing?'组合':'市场','landing')
+ set('主题',theme?'琥珀':'薄荷','theme');set('每页行数',dense?6:5,'dense');set('上涨颜色',reverse?'红':'绿','reverse');set('性能',['节能','均衡','高性能'][perf],'perf');set('离线模拟',w.offline?'开启':'关闭','offline');set('事件暂停',auto?'开启':'关闭','auto');set('菜单首项',landing?'组合':'市场','landing')
  }else{
  set('波动率',w.vol+'%','vol');set('危机概率',w.crisis+'%','crisis');set('费用',w.fee+' bp','fee');set('杠杆上限',w.lev,'lev');set('涨跌限制',w.limit+'%','limitRule');set('政策利率',pct(w.c[0].rate),'rate')
  for(i=0;i<events.length;i++)add(events[i],'触发','shock',i)
@@ -224,29 +193,6 @@ function menu4(ui,title,hint){
 
  return [title,hint]
 }
-function dashboard(ui,v){
- var t=String(Math.round(Math.abs(v))),a='',i,j,n=w.nav.length,points=[],out=[],lo=v,hi=v
- for(i=0;i<t.length;i++)a+=((i&&(t.length-i)%3===0)?',':'')+t.charAt(i)
- ui.total=(v<0?'-':'')+'¥'+a
- ui.big=a.length>11?23:a.length>8?29:37
- var r=Math.round((v/w.start-1)*10000),f=Math.abs(r)%100
- ui.gain=(r<0?'-':r>0?'+':'')+Math.floor(Math.abs(r)/100)+'.'+(f<10?'0':'')+f+'%'
- ui.ink=color(r)
- ui.note=msg||w.notice||''
- // Last ten sessions plus the current mark, interpolated for short histories.
- for(i=0;i<=10;i++){
-  var u=Math.max(0,n-10)+Math.min(n,10)*i/10
-  j=Math.floor(u)
-  var x=i===10?v:w.nav[j]+((j+1<n?w.nav[j+1]:v)-w.nav[j])*(u-j)
-  points.push(x);lo=Math.min(lo,x);hi=Math.max(hi,x)
- }
- for(i=0;i<=10;i++)points[i]=hi===lo?4:Math.round(8*(hi-points[i])/(hi-lo))
- for(i=0;i<10;i++){
-  var d=points[i+1]-points[i]
-  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',src:'/common/fin/s'+(d+8)+'.png'})
- }
- ui.spark=out
-}
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
  items=[]
@@ -254,7 +200,7 @@ function draw(ui){
  ui.chart=page==='chart'||page==='nav'
  ui.bg='#000000';ui.accent=theme?'#ffcb72':'#70d2b2'
  ui.overview=page==='home'&&!offset
- if(ui.overview)dashboard(ui,v)
+ if(ui.overview)analytics.dashboard(ui,v,w,msg,color)
  else ui.spark=[]
  ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
