@@ -86,4 +86,16 @@ function accounts(page,title,hint,w,E,orders,banks,amount,from,to,add,link,set,c
 
  return [title,hint]
 }
-export default {accounts:accounts,research:research,plot:plot}
+var icons={portfolio:'wallet',orders:'orders',bank:'bank',news:'news',bots:'bot',time:'time',settings:'settings',save:'save',record:'flag',help:'info',dict:'book',sandbox:'settings',research:'book',chart:'market',risk:'alert',nav:'bars',transfer:'trade',positions:'wallet',log:'orders',preview:'orders',calendar:'time',start:'ok',send:'ok',move:'trade',cancel:'alert',close:'trade',loan:'coin',ticket:'trade',bot:'bot',fav:'star',reset:'alert',leave:'save',copy:'save',enable:'ok',remove:'alert',shock:'flag',day:'time',event:'news',step:'time',play:'market',test:'bars'}
+function decorate(row,page,theme,E){
+ var a=row.a,n=row.n,k=icons[a==='go'?n:a]||'info'
+ if(a==='market')k=n?'star':'market'
+ if(a==='slot')k=row.value==='新建'?'plus':'world'
+ if(a==='select')k=['market','coin','trade','bars','orders','wallet'][E.kind(n)]
+ if(a==='set')k=n==='money'||n==='amount'?'coin':n==='mode'?'flag':'settings'
+ if(!a&&page==='risk')k='bars'
+ row.icon='/common/fin/'+k+'.png'
+ row.skin='/common/fin/'+(a==='send'||a==='start'||a==='leave'?'focus':theme?'warm':'card')+'.png'
+ if(a&&row.color==='#c0d4eb')row.color=k==='alert'?'#ff9080':theme?'#ffd286':'#65ead6'
+}
+export default {decorate:decorate,accounts:accounts,research:research,plot:plot}

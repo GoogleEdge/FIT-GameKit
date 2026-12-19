@@ -31,3 +31,21 @@ with zipfile.ZipFile(target) as z:
   assert im.size==(48,48)
   im.verify()
  assert len(z.read(icon+'.bin'))==48*48*4+8
+
+from fit4_pack import build_fit4
+build_fit4(app, target)
+with zipfile.ZipFile(target) as z:
+ cfg=json.loads(z.read('config.json'))
+ assert cfg['app']['apiVersion']==dict(compatible=7,target=7,releaseType='Release')
+ assert cfg['app']['version']['code']==0 and cfg['app']['bundleName']=='com.googleedge.capital'
+ assert cfg['module']['js'][0]['name']=='default' and cfg['module']['abilities'][0]['name']=='default'
+ assert json.loads(z.read('pack.info'))['summary']['modules'][0]['abilities'][0]['name']=='default'
+ assert json.loads(z.read('assets/js/default/manifest.json'))['minPlatformVersion']==7
+ assert not any('MainAbility/' in n for n in z.namelist())
+ import struct
+ paths=[s for s in z.namelist() if s.endswith('.png')]
+ assert len(paths)>=20
+ for path in paths:
+  with Image.open(io.BytesIO(z.read(path))) as image:
+   assert z.read(path+'.bin')==struct.pack('<IHH',256,*image.size)+image.convert('RGBA').tobytes('raw','BGRA'),path
+ print('FA7 verified',len(paths),'images and BGRA files')

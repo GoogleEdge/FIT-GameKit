@@ -26,9 +26,11 @@ def payload(original):
     with zipfile.ZipFile(io.BytesIO(original)) as archive:
         cfg = json.loads(archive.read('config.json'))
         fit4.check(cfg['app']['bundleName'] == BUNDLE)
-        fit4.check(cfg['module']['package'] == BUNDLE)
+        fit4.check(cfg['module']['abilities'][0]['name'] == 'default')
+        fit4.check(cfg['module']['js'][0]['name'] == 'default')
+        fit4.check(cfg['app']['apiVersion']['target'] == 7 and 'pack.info' in archive.namelist())
         fit4.check(cfg['module']['deviceType'] == ['liteWearable'])
-        for name in sorted(archive.namelist(), key=lambda x: (x != 'config.json', x)):
+        for name in sorted(archive.namelist(), key=lambda x: (x.count('/'), x)):
             path = PurePosixPath(name)
             fit4.check(not path.is_absolute() and '..' not in path.parts)
             parent = '' if len(path.parts) == 1 else '/' + str(path.parent)

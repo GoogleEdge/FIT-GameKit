@@ -1,15 +1,19 @@
 <div class="screen" style="background-color: {{bg}};">
  <div class="head">
-  <text class="title" @click="home" style="color: {{accent}};">{{title}}</text>
-  <text class="clock" @click="clock">{{time}}</text>
+  <div class="badge" @click="up"><image class="symbol" src="{{backIcon}}"></image></div>
+  <text class="title" @click="home">{{title}}</text>
+  <text class="clock" @click="clock" style="color: {{accent}};">{{time}}</text>
  </div>
- <div class="summary" style="background-color: {{panel}};" @click="info"><text class="strip" style="color: {{accent}};">{{hint}}</text></div>
+ <text class="strip" @click="info" style="color: {{accent}};">{{hint}}</text>
  <div class="list" if="{{!chart}}">
-  <div class="row" for="{{(j,item) in rows}}" style="background-color: {{panel}}; height: {{rh}};" @click="choose(j)">
-   <text class="icon" style="color: {{accent}};">{{item.icon}}</text>
-   <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
-   <text class="value" style="color: {{item.color}}; font-size: {{font}}px;">{{item.value}}</text>
-  </div>
+  <stack class="card" for="{{(j,item) in rows}}" style="height: {{rh}};" @click="choose(j)">
+   <image class="glass" src="{{item.skin}}"></image>
+   <div class="content">
+    <image class="symbol" src="{{item.icon}}"></image>
+    <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
+    <text class="value" style="font-size: {{font}}px; color: {{item.color}};">{{item.value}}</text>
+   </div>
+  </stack>
  </div>
  <div class="list" if="{{chart}}">
   <div class="plot">
@@ -23,8 +27,9 @@
   <div class="foot"><div class="hit" @click="styleChart"><text class="key">{{styleName}}</text></div><div class="hit" @click="period"><text class="key">{{interval}}</text></div><div class="hit" @click="advance"><text class="key">推进</text></div></div>
  </div>
  <div class="foot">
-  <div class="hit" @click="prev"><text class="key">{{left}}</text></div>
-  <div class="hit" @click="back"><text class="key" style="color: {{accent}};">{{middle}}</text></div>
-  <div class="hit" @click="next"><text class="key">{{right}}</text></div>
+  <stack class="button" for="{{(i,t) in nav}}" @click="jump(i)">
+   <image class="glass" src="/common/fin/nav.png"></image>
+   <div class="center"><text class="key" style="color: {{t.c}};">{{t.t}}</text></div>
+  </stack>
  </div>
 </div>

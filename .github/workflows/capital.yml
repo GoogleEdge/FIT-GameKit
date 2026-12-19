@@ -25,7 +25,7 @@ jobs:
           python3 capital/tools/compile.py
           python3 scripts/clean_config_in_app.py out/Capital.app
           python3 capital/tools/pack.py
-          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath capital -TargetHeapKB 512 -TargetApi 10 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath out/js > dist/audit.txt
+          pwsh -File skills/huawei-lite-watch-development/scripts/audit_lite_watch_project.ps1 -ProjectPath capital -TargetHeapKB 512 -TargetApi 7 -SdkApiPath "$HOS_SDK_HOME/default/openharmony/js/api" -BuiltJsPath out/js > dist/audit.txt
       - uses: actions/checkout@v4
         with:
           repository: kqakqakqa/hmlwsim
