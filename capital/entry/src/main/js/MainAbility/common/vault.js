@@ -16,23 +16,51 @@ function part(w,n){
  for(var k in w)if(keys.indexOf(k)<0&&k!=='bank'&&k!=='slot')x[k]=w[k]
  return x
 }
-function save(id,w,done){
- head(id,function(s){
- if(s===null)return done(false)
- var b=id===w.slot?1-w.bank:s?1-Number(s.charAt(0)):0,n=0,check=[]
- function bad(){done(false)}
+// A single writer per application. Freeze individual v2 shards before any
+// asynchronous call. The next autosave uses the latest live state when dequeued.
+var writing=false,waiting=null
+function save(id,w,done,automatic,copy){
+ if(writing){
+  if(waiting&&!waiting[3])return done(false)
+  waiting=[id,w,done,automatic,copy]
+  return
+ }
+ writing=true
+ var data=[],check=[],n=0,b,day=1+Math.floor(w.t/4),ended=false
+ function finish(ok){
+  if(ended)return
+  ended=true
+  data=null
+  var q=waiting
+  waiting=null;writing=false
+  if(ok&&!copy){w.slot=id;w.bank=b}
+  if(q)save(q[0],q[1],q[2],q[3],q[4])
+  done(ok)
+ }
+ function bad(){finish(false)}
  function next(){
- if(n===19){
- storage.set({key:'capital'+id,value:b+'D'+(1+Math.floor(w.t/4)),fail:bad,success:function(){w.slot=id;w.bank=b;done(true)}})
- return
+  if(ended)return
+  try{
+   if(n===19){
+    storage.set({key:'capital'+id,value:b+'D'+day,fail:bad,success:function(){finish(true)}})
+    return
+   }
+   file.writeText({uri:path(id,b,n),text:data[n],fail:bad,success:function(){n++;next()}})
+  }catch(e){bad()}
  }
- var str=JSON.stringify(n===18?check:part(w,n))
- if(str.length>3900)return bad()
- check.push(hash(str))
- file.writeText({uri:path(id,b,n),text:str,fail:bad,success:function(){n++;next()}})
- }
- next()
- })
+ try{
+  for(var i=0;i<18;i++){
+   var str=JSON.stringify(part(w,i))
+   if(str.length>3900)return bad()
+   data.push(str);check.push(hash(str))
+  }
+  data.push(JSON.stringify(check))
+  head(id,function(s){
+   if(s===null||copy&&s)return bad()
+   b=id===w.slot?1-w.bank:s?1-Number(s.charAt(0)):0
+   next()
+  })
+ }catch(err){bad()}
 }
 function migrate(w){
  if(w.v===1){w.v=2;w.records=[];w.badge=0}

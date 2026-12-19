@@ -35,21 +35,32 @@ function readSlots(ui){
  $app.bridge({last:id})
  router.replace({uri:'pages/start/start'})
 }
-function save(ui,dest,leave){
+function save(ui,dest,leave,manual){
  if(!w||locked)return
- locked=true
- var old=w.slot,bank=w.bank
+ var source=w,expired=false,deadline
  w.stamp=Date.now()-backlog*60000
  w.pref=[theme,dense,reverse,perf,speed,auto,landing,filter,screen]
+ if(leave){
+  locked=true;ui.hint='保存中 · 完成后退出'
+  deadline=setTimeout(function(){
+   expired=true;locked=false
+   if(!hidden&&!leaving)ui.hint='写入超时 · 已取消退出'
+  },20000)
+ }
+ else if(manual)ui.hint='保存中'
  vault.save(dest,w,function(ok){
- locked=false
- if(dest!==id){w.slot=old;w.bank=bank}
- msg=ok?leave?'':dest===id&&w.t===0?'':'已保存至 '+dest:'保存失败 · 保留旧档'
- if(ok&&leave){stop();w=null;readSlots(ui)}else if(!hidden)draw(ui)
- })
+  if(expired)return
+  if(leave){clearTimeout(deadline);locked=false}
+  if(source!==w||leaving)return
+  if(ok&&leave){stop();w=null;return readSlots(ui)}
+  if(!ok||manual){
+   msg=ok?'已保存至 '+dest:'保存失败 · 请重试'
+   if(!hidden)draw(ui)
+  }
+ },!manual,dest!==id)
 }
 function load(ui){
- locked=true
+ locked=true;ui.hint='正在读取存档'
  vault.load(id,function(x){
  locked=false
  if(!x){msg='读取失败 · 请返回重试';root(ui,'help');return}
@@ -244,6 +255,7 @@ function draw(ui){
  else ui.spark=[]
  ui.rh=dense?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
+ if(ui.overview&&running){msg='';return}
  var labels=menu0(ui,title,hint)
  title=labels[0];hint=labels[1]
  var size=dense?6:5
@@ -357,8 +369,8 @@ function action(ui,x){
  if(a==='step')return tick(ui,1)
  if(a==='event')return play(ui,28-w.t%28,0)
  if(a==='day'){i=Math.floor(w.t/4)+1;while(i%7>=5||i%90===59)i++;return play(ui,4*i-w.t,0)}
- if(a==='save'||a==='leave')return save(ui,id,a==='leave')
- if(a==='copy'){locked=true;return vault.head(n,function(s){locked=false;if(s==='')save(ui,n,false);else{msg='目标非空或不可用';draw(ui)}})}
+ if(a==='save'||a==='leave')return save(ui,id,a==='leave',true)
+ if(a==='copy')return save(ui,n,false,true)
  if(a==='reset')return go(ui,'new')
  if(a==='rebuild'){w.cash=[w.start*.1,w.start*.1,0,0,0];w.debt=w.start*.1;w.bankrupt=0;w.pledge=0;w.bots=[];return root(ui,'home')}
  if(a==='catch'&&backlog)return play(ui,Math.min(120,backlog),1)

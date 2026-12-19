@@ -1,0 +1,54 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
+const dir='capital/entry/src/main/js/MainAbility/'
+function mod(name,env={}){
+ return vm.runInNewContext(fs.readFileSync(dir+name+'.js','utf8').replace(/^import .*$/gm,'').replace('export default','result='),{setTimeout,clearTimeout,...env})
+}
+const disk={},keys={},pending=[]
+const file={writeText(o){pending.push(()=>{disk[o.uri]=o.text;o.success()})},readText(o){o.success({text:disk[o.uri]})}}
+const storage={get(o){o.success(keys[o.key]||'')},set(o){keys[o.key]=o.value;o.success()}}
+const vault=mod('common/vault',{file,storage}),engine=mod('common/engine')
+const a=mod('app',{market:engine,charts:mod('common/analytics'),storageKit:vault})
+let uri=''
+function open(launch,id){
+ a.bridge({launch,id});uri=''
+ const ui=mod('pages/index/index',{$app:a,router:{replace(o){uri=o.uri}}})
+ Object.assign(ui,ui.data);ui.onInit();ui.onShow()
+ if(launch==='new')ui.choose(0)
+ assert(ui.overview)
+ return ui
+}
+function drain(){let n=0;while(pending.length){pending.shift()();n++;assert(n<100)}return n}
+let blocked=0
+for(const [name,id] of [['quick',1],['new',2],['load',1]]){
+ let ui=open(name,id),wait=pending.length
+ let results=[]
+ for(const [button,title] of [['quotes','金融市场'],['assets','我的组合'],['hub','功能菜单'],['clock','交易日历'],['news','财经研究']]){
+  ui[button]();if(ui.title!==title){blocked++;results.push(button)}ui.home()
+ }
+ ui.deal();if(uri!=='pages/desk/desk'){blocked++;results.push('deal')}
+ console.log(name,'pending',wait,'blocked',results,'writes',drain())
+}
+assert.equal(blocked,0)
+function read(id){let saved;vault.load(id,x=>saved=x);return saved}
+let world=engine.world(91,0,1,10000,0)
+vault.save(3,world,ok=>assert(ok),true)
+pending.shift()()
+engine.submit(world,engine.ticket(world,0))
+engine.step(world)
+assert.equal(drain(),18)
+let frozen=read(3)
+assert.equal(frozen.t,0);assert.equal(frozen.pos.length,0)
+assert.equal(engine.balance(frozen),10000)
+vault.save(3,world,ok=>assert(ok),true)
+for(let i=0;i<30;i++){
+ engine.step(world)
+ vault.save(3,world,ok=>assert(ok),true)
+ assert.equal(pending.length,1)
+}
+assert.equal(drain(),38)
+assert.equal(read(3).t,world.t)
+assert.equal(read(3).rng,world.rng)
+let x=open('quick',2)
+x.hub();x.next();x.choose(4);uri='';x.choose(1)
+assert.equal(uri,'');drain();assert.equal(uri,'pages/start/start')
+console.log('PASS stalled writes, frozen state, bounded saves, exit barrier')

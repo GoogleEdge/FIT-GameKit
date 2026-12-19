@@ -117,8 +117,9 @@ export default {
   clear()
   if(!leaving&&!busy){
    this.shift='0%'
-   hidden=Date.now();busy=true;w.stamp=hidden-z.backlog*60000
-   $app.saves().save(z.id,w,function(ok){busy=false;if(!ok)w.notice='保存失败'})
+   hidden=Date.now();w.stamp=hidden-z.backlog*60000
+   var source=w
+   $app.saves().save(z.id,w,function(ok){if(!ok)source.notice='保存失败'},true)
   }
  },
  onShow:function(){if(hidden&&w.offline){z.backlog+=Math.max(0,Math.floor((Date.now()-hidden)/60000));hidden=0;if(z.backlog&&!busy)leave('catchup')}},

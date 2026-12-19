@@ -168,3 +168,5 @@ for(let seed=1;seed<=50;seed++){
  q.bars1();assert.equal(q.bars.length,Math.min(24,u.h.filter((v,i)=>!i||v[5]||v[1]!==u.h[i-1][1]).length))
 }
 console.log('PASS 50 seeds, spot buy and partial sale, calendar grouping')
+
+require('./responsive.cjs')
