@@ -39,8 +39,8 @@ for(let t=0;t<8;t++){
 let ui=moduleAt('pages/index/index',{$app:moduleAt("app",{market:E,storageKit:vault,charts:moduleAt("common/analytics")}),setTimeout,clearTimeout})
 Object.assign(ui,ui.data)
 ui.onInit();ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
-ui.choose(0);ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
-ui.choose(2);ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
+assert(ui.overview);assert.equal(ui.total,'¥10,000');assert.equal(ui.spark.length,10);ui.quotes();ui.choose(2);ui.choose(0);ui.choose(0);ui.choose(4);assert.match(ui.hint,/成交/)
+ui.assets();ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
 assert.equal(ui.rows[0].label,'金融市场')
 console.log('PASS engine, ledger, saves, navigation')
 // Stress every persisted collection, including non-ASCII strings.

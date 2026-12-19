@@ -1,4 +1,26 @@
 <div class="screen" style="background-color: {{bg}};">
+ <div class="dash" if="{{overview}}">
+  <div class="topline" @click="hub">
+   <text class="heading">资产总览</text>
+   <image class="gear" src="/common/fin/gear.png"></image>
+  </div>
+  <div class="balance" @click="clock">
+   <div class="caption"><text class="muted">总资产</text><text class="stamp">{{time}}</text></div>
+   <text class="number" style="font-size: {{big}}px;">{{total}}</text>
+   <div class="change"><text class="rate" style="color: {{ink}};">{{gain}}</text><text class="notice">{{note}}</text></div>
+   <div class="spark">
+    <div class="part" for="{{(n,seg) in spark}}">
+     <div style="width: 1px; height: {{seg.y}};"></div>
+     <image class="stroke" style="height: {{seg.h}};" src="{{seg.src}}"></image>
+    </div>
+   </div>
+  </div>
+  <div class="tiles">
+   <div class="tile" @click="quotes"><image class="glyph" src="/common/fin/trend.png"></image><text class="tileName">行情</text></div>
+   <div class="tile" @click="assets"><image class="glyph" src="/common/fin/purse.png"></image><text class="tileName">资产</text></div>
+  </div>
+ </div>
+ <div class="screen" if="{{!overview}}">
  <div class="head">
   <div class="badge" @click="up"><image class="symbol" src="{{backIcon}}"></image></div>
   <text class="title" @click="home">{{title}}</text>
@@ -7,14 +29,13 @@
  <text class="strip" @click="info" style="color: {{accent}};">{{hint}}</text>
  <div class="list" if="{{!chart}}">
   <image if="{{lobby}}" class="cover" src="/common/fin/cover.png"></image>
-  <stack class="card" for="{{(j,item) in rows}}" style="height: {{rh}};" @click="choose(j)">
-   <image class="glass" src="{{item.skin}}"></image>
+  <div class="card" for="{{(j,item) in rows}}" style="height: {{rh}}; background-color: {{item.skin}};" @click="choose(j)">
    <div class="content">
     <image class="symbol" src="{{item.icon}}"></image>
     <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
     <text class="value" style="font-size: {{font}}px; color: {{item.color}};">{{item.value}}</text>
    </div>
-  </stack>
+  </div>
  </div>
  <div class="list" if="{{chart}}">
   <div class="plot">
@@ -28,9 +49,9 @@
   <div class="foot"><div class="hit" @click="styleChart"><text class="key">{{styleName}}</text></div><div class="hit" @click="period"><text class="key">{{interval}}</text></div><div class="hit" @click="advance"><text class="key">推进</text></div></div>
  </div>
  <div class="foot">
-  <stack class="button" for="{{(i,t) in nav}}" @click="jump(i)">
-   <image class="glass" src="/common/fin/nav.png"></image>
+  <div class="button" for="{{(i,t) in nav}}" @click="jump(i)">
    <div class="center"><text class="key" style="color: {{t.c}};">{{t.t}}</text></div>
-  </stack>
+  </div>
  </div>
+</div>
 </div>

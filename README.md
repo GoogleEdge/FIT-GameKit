@@ -19,7 +19,7 @@
 - 私有签名工具改编自 [hap-sign-utils](https://github.com/kqakqakqa/hap-sign-utils)，见 tools/sign/LICENSE。已移除预置密钥，保留版本并检查证书和应用身份。
 - 游戏代码与程序绘制素材采用仓库根目录 MIT 许可。仓库不包含华为 SDK。
 
-### Capital · 0.1.1
+### Capital · 0.1.2
 
 [离线金融市场模拟](capital/README.md) · [机制](capital/MODEL.md) · [验证](capital/VERIFY.md)
 

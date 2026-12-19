@@ -14,9 +14,9 @@ var events=['央行加息','财政刺激','信贷危机','贸易摩擦','技术�
 function num(x){return String(Math.round(x*100)/100)}
 function pct(x){return num(x)+'%'}
 function day(t){return 'D'+(1+Math.floor(t/4))}
-function color(x){return (x>=0)!==!!reverse?'#53e8b2':'#ff7987'}
+function color(x){return (x>=0)!==!!reverse?'#70d2b2':'#ff7987'}
 function add(label,value,act,arg,c){
- items.push({label:label,value:value===undefined?'':String(value),color:c||'#c0d4eb',a:act,n:arg})
+ items.push({label:label,value:value===undefined?'':String(value),color:c||'#c0c0c0',a:act,n:arg})
 }
 function link(l,p,v){add(l,v||'›','go',p)}
 function set(l,v,k){add(l,v,'set',k)}
@@ -93,7 +93,8 @@ function menu0(ui,title,hint){
  set('自定义规则',custom?'开启':'关闭','custom')
  if(custom){set('波动率',rules.vol+'%','cvol');set('危机概率',rules.crisis+'%','ccrisis');set('费率',rules.fee+' bp','cfee');set('杠杆上限',rules.lev,'clev')}
  if(mode===2){set('挑战',scenes[scene],'scene');set('目标净值',target+'%','target')}
- }else if(page==='home'){
+ }else if(page==='home'||page==='hub'){
+ if(page==='hub')title='功能菜单'
  hint=w.notice||hint
  if(landing)link('我的组合','portfolio',num(v))
  add('金融市场',E.name(w,s),'market',0);add('自选行情',w.fav.length,'market',1)
@@ -223,12 +224,38 @@ function menu4(ui,title,hint){
 
  return [title,hint]
 }
+function dashboard(ui,v){
+ var t=String(Math.round(Math.abs(v))),a='',i,j,n=w.nav.length,points=[],out=[],lo=v,hi=v
+ for(i=0;i<t.length;i++)a+=((i&&(t.length-i)%3===0)?',':'')+t.charAt(i)
+ ui.total=(v<0?'-':'')+'¥'+a
+ ui.big=a.length>11?23:a.length>8?29:37
+ var r=Math.round((v/w.start-1)*10000),f=Math.abs(r)%100
+ ui.gain=(r<0?'-':r>0?'+':'')+Math.floor(Math.abs(r)/100)+'.'+(f<10?'0':'')+f+'%'
+ ui.ink=color(r)
+ ui.note=msg||w.notice||''
+ // Last ten sessions plus the current mark, interpolated for short histories.
+ for(i=0;i<=10;i++){
+  var u=Math.max(0,n-10)+Math.min(n,10)*i/10
+  j=Math.floor(u)
+  var x=i===10?v:w.nav[j]+((j+1<n?w.nav[j+1]:v)-w.nav[j])*(u-j)
+  points.push(x);lo=Math.min(lo,x);hi=Math.max(hi,x)
+ }
+ for(i=0;i<=10;i++)points[i]=hi===lo?4:Math.round(8*(hi-points[i])/(hi-lo))
+ for(i=0;i<10;i++){
+  var d=points[i+1]-points[i]
+  out.push({y:(4+10*Math.min(points[i],points[i+1]))+'%',h:(7+10*Math.abs(d))+'%',src:'/common/fin/s'+(d+8)+'.png'})
+ }
+ ui.spark=out
+}
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
  items=[]
  ui.lobby=page==='slots'
  ui.chart=page==='chart'||page==='nav'
- ui.bg=theme?'#10141a':'#0b1728';ui.accent=theme?'#ffcb72':'#6bf2cf'
+ ui.bg='#000000';ui.accent=theme?'#ffcb72':'#70d2b2'
+ ui.overview=page==='home'&&!offset
+ if(ui.overview)dashboard(ui,v)
+ else ui.spark=[]
  ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
  var labels=menu0(ui,title,hint)
@@ -244,7 +271,7 @@ function draw(ui){
  ui.middle=page==='home'?'时间':page==='slots'?'刷新':w?'主页':'返回'
  ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='slots'||page==='help'&&!w?'词典':!w?'指南':page==='portfolio'?'持仓':'组合'
  if(ui.chart)analytics.plot(ui,w,page,style,span,color)
- ui.nav=[{t:ui.left,c:'#ddecff'},{t:ui.middle,c:ui.accent},{t:ui.right,c:'#ddecff'}]
+ ui.nav=[{t:ui.left,c:'#eeeeee'},{t:ui.middle,c:ui.accent},{t:ui.right,c:'#eeeeee'}]
 }
 function adjust(k){
  if(k==='custom')custom=1-custom
@@ -353,7 +380,7 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#050d18',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
+ data:{overview:false,spark:[],total:'',gain:'',big:36,ink:'#70d2b2',note:'',lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#000000',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
  onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();readSlots(this)},
  onShow:function(){
  hidden=false
@@ -362,6 +389,9 @@ export default {
  },
  onHide:function(){hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){hidden=true;stop();sim=null},
+ hub:function(){if(!locked){stop();go(this,'hub')}},
+ quotes:function(){if(!locked)action(this,{a:'market',n:0})},
+ assets:function(){if(!locked){stop();go(this,'portfolio')}},
  up:function(){if(page!=='slots'&&page!=='home')this.back()},
  jump:function(i){
  if(locked)return

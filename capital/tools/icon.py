@@ -2,39 +2,18 @@ from PIL import Image,ImageDraw
 from pathlib import Path
 p=Path('capital/entry/src/main/resources/base/media')
 p.mkdir(parents=True,exist_ok=True)
-im=Image.new('RGB',(192,192),'#091525')
+im=Image.new('RGB',(192,192),'#000000')
 d=ImageDraw.Draw(im)
-d.arc((24,24,168,168),40,320,'#63f6c7',22)
+d.arc((24,24,168,168),40,320,'#70d2b2',22)
 for i in range(3):
  x=78+24*i
  d.rounded_rectangle((x,96-17*i,x+14,124),5,'#f0f6ff')
 im.resize((48,48),Image.Resampling.LANCZOS).save(p/'icon.png')
 
-# Static highlights keep the watch free of blur and shader work.
-from math import exp
 ui=Path('capital/entry/src/main/js/MainAbility/common/fin')
 ui.mkdir(parents=True,exist_ok=True)
-def glass(name,w,h,r,base,light):
-    m=4
-    canvas=Image.new('RGBA',(w*m,h*m))
-    mask=Image.new('L',canvas.size)
-    ImageDraw.Draw(mask).rounded_rectangle((0,0,w*m-1,h*m-1),r*m,fill=255)
-    for j in range(m*h):
-        y=j/(m*h)
-        for i in range(m*w):
-            x=i/(m*w)
-            a=.28*exp(-((x-.04)**2*6+y*y*7))+.17*exp(-((1-x)**2*7+(1-y)**2*6))
-            canvas.putpixel((i,j),tuple(int(b+(l-b)*a) for b,l in zip(base,light))+(255,))
-    canvas.putalpha(mask)
-    d=ImageDraw.Draw(canvas)
-    d.rounded_rectangle((1,1,w*m-2,h*m-2),r*m,outline=(81,110,129,255),width=3)
-    d.arc((3,3,2*r*m,2*r*m),180,264,(154,184,196,255),width=2)
-    canvas.resize((w,h),Image.Resampling.LANCZOS).save(ui/(name+'.png'))
-glass('card',316,46,22,(11,25,43),(121,186,193))
-glass('warm',316,46,22,(26,28,39),(215,160,109))
-glass('focus',316,46,22,(12,52,64),(98,253,210))
-glass('nav',100,46,20,(14,32,52),(126,171,214))
-palette=['#5cead2','#78bfff','#ffca71','#ff8f86','#c49fff']
+for path in ui.glob('*.png'):path.unlink()
+palette=['#70d2b2','#70d2b2','#70d2b2','#ff8989','#70d2b2','#aaaaaa']
 def glyph(name,k,lines=(),boxes=(),circles=()):
     im=Image.new('RGBA',(128,128))
     d=ImageDraw.Draw(im)
@@ -68,28 +47,19 @@ glyph('home',0,[(2,15,16,3,30,15),(6,12,6,28,13,28,13,19,19,19,19,28,26,28,26,12
 glyph('ok',0,[(9,16,14,21,24,10)],circles=[(2,2,30,30)])
 glyph('logo',0,[(26,8,22,5,12,5,5,12,5,20,12,27,22,27,26,23),(13,20,13,16),(18,20,18,12),(23,20,23,9)])
 
-# Illustrated opening screen only. Market charts are generated from actual game samples.
-def cover():
-    im=Image.new('RGBA',(1264,376),'#0b1728')
-    d=ImageDraw.Draw(im)
-    for x in range(64,1240,96):
-        d.line((x,20,x,352),fill='#172d40',width=3)
-    for y in range(44,364,76):
-        d.line((24,y,1236,y),fill='#172d40',width=3)
-    close=[70,64,69,54,51,62,55,43,47,58,52,39,32,41,29,35,25,16,27,38,29,23,26,14]
-    last=74
-    for j,n in enumerate(close):
-        x=45+51*j
-        ink='#56e8c1' if n<last else '#ff827d'
-        y,z=sorted([last*4,n*4])
-        d.line((x,y-16-j%4*5,x,z+14+j%3*5),fill=ink,width=5)
-        d.rounded_rectangle((x-12,y,x+12,z),radius=4,fill=ink)
-        last=n
-    for col,offset in [('#71adff',3),('#f6cb7a',6)]:
-        points=[]
-        for j in range(len(close)):
-            seq=close[max(0,j-offset):j+1]
-            points.append((45+51*j,int(sum(seq)*4/len(seq))+offset*8))
-        d.line(points,fill=col,width=5,joint='curve')
-    im.resize((316,94),Image.Resampling.LANCZOS).save(ui/'cover.png')
-cover()
+glyph('trend',0,[(2,19,11,10,16,15,29,2),(22,3,29,3,29,10),(5,29,5,23),(11,29,11,17),(17,29,17,21),(23,29,23,15),(29,29,29,11)])
+glyph('purse',0,[(3,11,3,8,5,5,24,5,26,7,26,11),(3,10,27,10,28,12,28,16),(28,22,28,26,26,28,5,28,3,26,3,10)],[(20,16,30,22)])
+from math import sin,cos,pi
+gear=[]
+for i in range(49):
+    r=[12,14,14,12,11,11][i%6]
+    gear.extend([16+r*cos(i*pi/24),16+r*sin(i*pi/24)])
+glyph('gear',5,[gear],circles=[(11,11,21,21)])
+for d in range(-8,9):
+    h=4+6*abs(d)
+    im=Image.new('RGBA',(128,h*4))
+    ImageDraw.Draw(im).line((-4,8-min(d,0)*24-d*.75,132,8+max(d,0)*24+d*.75),fill=palette[0],width=14)
+    im.resize((32,h),Image.Resampling.LANCZOS).save(ui/('s%d.png'%(d+8)))
+im=Image.new('RGB',(1264,376),'black')
+ImageDraw.Draw(im).line([(44+98*i,y) for i,y in enumerate([303,248,277,182,223,145,174,80,119,66,100,51,18])],fill=palette[0],width=13,joint='curve')
+im.resize((316,94),Image.Resampling.LANCZOS).save(ui/'cover.png')

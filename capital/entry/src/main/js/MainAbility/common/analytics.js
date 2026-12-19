@@ -98,7 +98,7 @@ function decorate(row,page,theme,E){
  if(!a&&page==='research')k='bars'
  if(a==='set'&&n==='filter')k='market'
  row.icon='/common/fin/'+k+'.png'
- row.skin='/common/fin/'+(a==='send'||a==='start'||a==='leave'?'focus':theme?'warm':'card')+'.png'
- if(a&&row.color==='#c0d4eb')row.color=k==='alert'?'#ff9080':theme?'#ffd286':'#65ead6'
+ row.skin=a==='send'||a==='start'||a==='leave'?(theme?'#392e1e':'#16372e'):'#181818'
+ if(a&&row.color==='#c0c0c0')row.color=k==='alert'?'#ff9080':theme?'#ffd286':'#70d2b2'
 }
 export default {decorate:decorate,accounts:accounts,research:research,plot:plot}
