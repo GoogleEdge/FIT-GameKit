@@ -1,0 +1,18 @@
+<div class="root">
+ <div class="main">
+  <div class="head"><text class="brand" @click="guide">Capital</text><text class="version">v0.1.4</text></div>
+  <div class="hero" @swipe="swipe">
+   <div class="pair"><text class="caption">{{caption}}</text><text class="state">{{tag}}</text></div>
+   <text class="value">{{value}}</text>
+   <text class="sub">{{sub}}</text>
+   <div class="chart"><div class="column" for="{{(i,c) in columns}}" style="height: {{c.h}}; background-color: {{c.ink}};"></div></div>
+  </div>
+  <div class="selector" @swipe="swipe">
+   <text class="arrow" @click="previous">‹</text>
+   <text class="slot">{{name}}</text>
+   <text class="arrow" @click="next">›</text>
+  </div>
+  <div class="button" @click="start"><text class="cta">{{primary}}</text></div>
+  <text class="more" @click="options">{{secondary}}</text>
+ </div>
+</div>

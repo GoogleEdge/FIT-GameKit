@@ -37,7 +37,10 @@ build_fit4(app, target)
 with zipfile.ZipFile(target) as z:
  cfg=json.loads(z.read('config.json'))
  assert cfg['app']['apiVersion']==dict(compatible=7,target=7,releaseType='Release')
- assert cfg['app']['version']['code']==0 and cfg['app']['bundleName']=='com.googleedge.capital'
+ manifest=json.loads(z.read('assets/js/default/manifest.json'))
+ assert manifest['pages'][0]=='pages/start/start'
+ assert cfg['app']['version']==json.loads(z.read('pack.info'))['summary']['app']['version']
+ assert cfg['app']['version']['code']==manifest['versionCode'] and cfg['app']['bundleName']=='com.googleedge.capital'
  assert cfg['module']['js'][0]['name']=='default' and cfg['module']['abilities'][0]['name']=='default'
  assert json.loads(z.read('pack.info'))['summary']['modules'][0]['abilities'][0]['name']=='default'
  assert json.loads(z.read('assets/js/default/manifest.json'))['minPlatformVersion']==7

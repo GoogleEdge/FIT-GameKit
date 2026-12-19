@@ -4,7 +4,7 @@ var vault,analytics
 var E
 var w=null,page='slots',offset=0,stack=[],items=[],locked=false,timer=null,running=0,remain=0,hidden=false
 var hiddenAt=0
-var slots=['...','...','...'],id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
+var id=1,mode=0,diff=1,scene=0,seed=42,money=10000,target=125
 var filter=0,fav=false,screen=0,o,b,selected,from=0,to=1,amount=100,theme=0,dense=0,reverse=0,perf=1,speed=1,auto=1,landing=0
 var custom=0,rules={vol:100,crisis:10,fee:8,lev:3}
 var style=0,span=1,msg='',sim=null,cursor=0,job=0,backlog=0
@@ -30,10 +30,10 @@ function go(ui,p){
 function root(ui,p){stack=[];page=p;offset=0;draw(ui)}
 function prevPage(ui){var last=stack.pop();page=last?last[0]:w?'home':'slots';offset=last?last[1]:0;draw(ui)}
 function readSlots(ui){
- locked=true
- function next(j){if(j===4){locked=false;root(ui,'slots');return}
- vault.head(j,function(s){slots[j-1]=s===null?'读取失败':s?s.slice(1):'新建';next(j+1)})}
- next(1)
+ if(leaving)return
+ leaving=true
+ $app.bridge({last:id})
+ router.replace({uri:'pages/start/start'})
 }
 function save(ui,dest,leave){
  if(!w||locked)return
@@ -52,13 +52,13 @@ function load(ui){
  locked=true
  vault.load(id,function(x){
  locked=false
- if(!x){msg='存档损坏';go(ui,'reset');return}
+ if(!x){msg='读取失败 · 请返回重试';root(ui,'help');return}
  w=x;lastSave=w.t
  var p=w.pref||[0,0,0,1,1,1,0]
  theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7]||0;screen=p[8]||0
  backlog=w.offline?Math.max(0,Math.floor((Date.now()-w.stamp)/60000)):0
  root(ui,'home')
- if(backlog)go(ui,'catchup')
+ if(w.bankrupt)root(ui,'broke');else if(backlog)go(ui,'catchup')
  })
 }
 function tick(ui,count){
@@ -88,10 +88,8 @@ function play(ui,n,offline){
 }
 function menu0(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
- if(page==='slots'){
- for(i=0;i<3;i++)add('世界 0'+(i+1),slots[i],'slot',i+1)
- }else if(page==='new'){
- title='创建世界';hint='空位 0'+id+' · 点选调整'
+ if(page==='new'){
+ title='自定义开局';hint='世界 0'+id+' · 初始条件'
  add('开始游戏','确认','start');set('模式',modes[mode],'mode');set('难度',levels[diff],'diff');set('初始资金',money,'money');set('世界种子',seed,'seed')
  set('自定义规则',custom?'开启':'关闭','custom')
  if(custom){set('波动率',rules.vol+'%','cvol');set('危机概率',rules.crisis+'%','ccrisis');set('费率',rules.fee+' bp','cfee');set('杠杆上限',rules.lev,'clev')}
@@ -115,12 +113,12 @@ function menu0(ui,title,hint){
 function menu1(ui,title,hint){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0
  if(page==='market'){
- title=fav?'自选行情':'金融市场';hint='点行情查看 · 右上角控制时间'
+ title=fav?'自选行情':'金融市场';hint='标的              涨跌幅        最新价'
  set('市场分类',filter?types[filter-1]:'全部','filter');set('筛选',['全部','低估','上涨','交易中'][screen],'screen')
  for(i=0;i<48;i++){
  a=w.a[i]
  if(fav&&w.fav.indexOf(i)<0||filter&&E.kind(i)!==filter-1||screen===1&&a.f<=a.p||screen===2&&a.m<=0||screen===3&&!E.open(w,i))continue
- add(E.name(w,i),num(a.p),'select',i,color(a.m))
+ add(E.name(w,i),num(a.p),'select',i,color(a.m));items[items.length-1].delta=(a.m>0?'+':'')+pct(100*a.m)
  }
  if(items.length===2)add('暂无匹配','调整筛选')
  }else if(page==='detail'){
@@ -208,6 +206,12 @@ function resume(ui){
  var z=$app.bridge()
  if(!z)return readSlots(ui)
  $app.bridge(null)
+ if(z.launch){
+  id=z.id
+  if(z.launch==='load')return load(ui)
+  if(z.launch==='quick')return action(ui,{a:'start'})
+  return root(ui,z.launch)
+ }
  w=z.w;id=z.id;lastSave=w.t;backlog=z.backlog;fav=z.fav
  var p=w.pref
  theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7];screen=p[8]
@@ -220,7 +224,7 @@ function resume(ui){
 function draw(ui){
  var i,j,x,p,a,c,s=w?w.sel:0,v=w?E.balance(w):0,title='Capital',hint=w?'净值 '+num(v)+'   '+pct(100*(v/w.start-1)):'本地世界 · 选择空位开始'
  items=[]
- ui.lobby=page==='slots'
+ if(page==='slots')return readSlots(ui)
  ui.chart=page==='chart'||page==='nav'
  ui.bg='#000000';ui.accent=theme?'#ffcb72':'#40efb8'
  var entering=!ui.overview
@@ -238,7 +242,7 @@ function draw(ui){
  }
  }
  else ui.spark=[]
- ui.rh=dense&&!ui.lobby?'15%':'18%';ui.font=dense?16:18
+ ui.rh=dense?'15%':'18%';ui.font=dense?16:18
  ui.time=w?day(w.t)+' '+['00','06','12','18'][w.t%4]+(running?' ›':' II'):'OFFLINE'
  var labels=menu0(ui,title,hint)
  title=labels[0];hint=labels[1]
@@ -248,10 +252,10 @@ function draw(ui){
  var visible=items.slice(offset,offset+size)
  for(i=0;i<visible.length;i++)analytics.decorate(visible[i],page,theme,E)
  ui.rows=visible
- ui.backIcon='/common/fin/'+(page==='home'||page==='slots'?'logo':'back')+'.png'
- ui.left=offset?'上一页':page==='slots'?'指南':page==='home'||page==='time'||page==='calendar'?'推进':page==='trade'||page==='preview'||page==='new'?'取消':w?'时间':'世界'
- ui.middle=page==='home'?'时间':page==='slots'?'刷新':w?'主页':'返回'
- ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='slots'||page==='help'&&!w?'词典':!w?'指南':page==='portfolio'?'持仓':'组合'
+ ui.backIcon='/common/fin/back.png'
+ ui.left=offset?'上一页':page==='home'||page==='time'||page==='calendar'?'推进':page==='trade'||page==='preview'||page==='new'?'取消':w?'时间':'世界'
+ ui.middle=page==='home'?'时间':w?'主页':'返回'
+ ui.right=offset+size<items.length?'下一页':offset?'第一页':page==='help'&&!w?'词典':!w?'指南':page==='portfolio'?'持仓':'组合'
  if(ui.chart)analytics.plot(ui,w,page,style,span,color)
  ui.nav=[{t:ui.left,c:'#eeeeee'},{t:ui.middle,c:ui.accent},{t:ui.right,c:'#eeeeee'}]
 }
@@ -317,7 +321,6 @@ function action(ui,x){
  if(!a)return
  stop()
  if(a==='go')return go(ui,n)
- if(a==='slot'){id=n;if(slots[n-1]==='新建')return go(ui,'new');return load(ui)}
  if(a==='set')adjust(n)
  if(a==='start'){
  filter=0;screen=0
@@ -363,12 +366,12 @@ function action(ui,x){
  draw(ui)
 }
 export default {
- data:{pace:'',overview:false,spark:[],total:'',gain:'',big:36,ink:'#40efb8',note:'',lobby:true,backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#000000',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
+ data:{pace:'',overview:false,spark:[],total:'',gain:'',big:36,ink:'#40efb8',note:'',backIcon:'/common/fin/logo.png',nav:[],title:'Capital',hint:'正在加载',time:'',rows:[],bars:[],bg:'#000000',panel:'#102238',accent:'#6bf2cf',font:18,rh:"18%",left:'',middle:'',right:'',chart:false,line:true,interval:'',styleName:''},
  onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();leaving=false;resume(this)},
  onShow:function(){
  hidden=false
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
- hiddenAt=0;if(!locked)draw(this)
+ hiddenAt=0;if(!locked&&!leaving)draw(this)
  },
  onHide:function(){clearTimeout(reveal);if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(sim){sim=null;locked=false}if(w&&!locked)save(this,id,false)},
  onDestroy:function(){clearTimeout(reveal);hidden=true;stop();sim=null},
@@ -381,7 +384,6 @@ export default {
  jump:function(i){
  if(locked)return
  i=Number(i)
- if(page==='slots'){if(i===1)readSlots(this);else go(this,i===0?'help':'dict');return}
  if(i===1&&this.middle==='主页')return this.home()
  if(i===2&&(this.right==='组合'||this.right==='持仓')){stop();return root(this,this.right==='组合'?'portfolio':'positions')}
  if(i===0)this.prev();else if(i===1)this.back();else this.next()
@@ -390,14 +392,14 @@ export default {
  home:function(){if(!locked){stop();root(this,w?w.bankrupt?'broke':'home':'slots')}},
  clock:function(){if(!locked&&w&&!w.bankrupt&&page!=='trade'&&page!=='preview'&&page!=='new'){if(running){stop();draw(this)}else go(this,'time')}},
  info:function(){if(!locked&&page==='home'){stop();go(this,'risk')}},
- prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}else if(page==='slots')go(this,'help')
+ prev:function(){if(locked)return;if(offset){offset=Math.max(0,offset-(dense?6:5));draw(this)}
  else if(page==='home'||page==='time'||page==='calendar'){stop();tick(this,1)}
  else if(page==='trade'||page==='new')this.back()
  else if(page==='preview'){stack.pop();this.back()}
  else if(!w||page==='broke')this.home()
  else this.clock()},
- next:function(){if(locked)return;var n=dense?6:5;if(offset+n<items.length){offset+=n;draw(this)}else if(offset){offset=0;draw(this)}else if(page==='slots')readSlots(this);else if(w)this.home();else root(this,page==='help'?'dict':'help')},
- back:function(){if(locked)return;stop();if(page==='broke')return;if(page==='home')go(this,'time');else if(page==='slots')go(this,'dict');else prevPage(this)},
+ next:function(){if(locked)return;var n=dense?6:5;if(offset+n<items.length){offset+=n;draw(this)}else if(offset){offset=0;draw(this)}else if(w)this.home();else root(this,page==='help'?'dict':'help')},
+ back:function(){if(locked)return;stop();if(page==='broke')return;if(page==='home')go(this,'time');else prevPage(this)},
  styleChart:function(){if(!locked){style=(style+1)%3;if(style===1&&span===1)span=4;draw(this)}},
  period:function(){if(!locked){span=span===4?1:span*2;draw(this)}},
  advance:function(){if(!locked)tick(this,1)}

@@ -90,7 +90,6 @@ var icons={portfolio:'wallet',orders:'orders',bank:'bank',news:'news',bots:'bot'
 function decorate(row,page,theme,E){
  var a=row.a,n=row.n,k=icons[a==='go'?n:a]||'info'
  if(a==='market')k=n?'star':'market'
- if(a==='slot')k=row.value==='新建'?'plus':'world'
  if(a==='select')k=['market','coin','trade','bars','orders','wallet'][E.kind(n)]
  if(a==='set')k=n==='money'||n==='amount'?'coin':n==='mode'?'flag':'settings'
  if(!a&&page==='risk')k='bars'
@@ -98,7 +97,7 @@ function decorate(row,page,theme,E){
  if(!a&&page==='research')k='bars'
  if(a==='set'&&n==='filter')k='market'
  row.icon='/common/fin/'+k+'.png'
- row.skin=a==='send'||a==='start'||a==='leave'?(theme?'#392e1e':'#16372e'):'#181818'
+ row.skin=a==='send'||a==='start'||a==='leave'?(theme?'#392e1e':'#16372e'):'#000000'
  if(a&&row.color==='#c0c0c0')row.color=k==='alert'?'#ff9080':theme?'#ffd286':'#70d2b2'
 }
 function dashboard(ui,v,w,msg,color){

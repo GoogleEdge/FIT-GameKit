@@ -30,11 +30,11 @@
  </div>
  <text class="strip" @click="info" style="color: {{accent}};">{{hint}}</text>
  <div class="list" if="{{!chart}}">
-  <image if="{{lobby}}" class="cover" src="/common/fin/cover.png"></image>
   <div class="card" for="{{(j,item) in rows}}" style="height: {{rh}}; background-color: {{item.skin}};" @click="choose(j)">
    <div class="content">
-    <image class="symbol" src="{{item.icon}}"></image>
+    <image if="{{!item.delta}}" class="symbol" src="{{item.icon}}"></image>
     <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
+    <text class="delta" if="{{item.delta}}" style="color: {{item.color}};">{{item.delta}}</text>
     <text class="value" style="font-size: {{font}}px; color: {{item.color}};">{{item.value}}</text>
    </div>
   </div>

@@ -43,15 +43,17 @@ function init(app,path='pages/index/index'){
  Object.assign(u,u.data);u.onInit();return u
 }
 function app(){return moduleAt('app',{market:E,storageKit:vault,charts:moduleAt('common/analytics')})}
-let A=app(),ui=init(A)
-ui.choose(1);ui.choose(0);assert.equal(ui.rows[0].label,'金融市场')
+function launch(a){return init(a,'pages/start/start')}
+let A=app(),boot=launch(A)
+boot.next();assert.equal(boot.name,'世界 02');boot.start();let ui=init(A)
+assert.equal(ui.rows[0].label,'金融市场')
 assert(ui.overview);assert.equal(ui.total,'¥10,000');assert.equal(ui.spark.length,10);ui.quotes();ui.choose(2)
 assert.equal(url,'pages/desk/desk')
 let desk=init(A,url);desk.buy();desk.begin({globalX:40});desk.drag({globalX:100});assert.notEqual(desk.qty,'1 股')
 desk.drag({globalX:40});desk.arm({globalX:48});desk.finish({globalX:150});assert.equal(A.bridge().w.pos.length,0)
 desk.arm({globalX:48});desk.finish({globalX:280});desk.finish({globalX:280});assert.equal(A.bridge().w.pos.length,1)
 ui=init(A);assert.match(ui.hint,/成交/)
-ui.assets();ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.next();ui.choose(4);ui.choose(1);ui.choose(1)
+ui.assets();ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.next();ui.choose(4);ui.choose(1);assert.equal(url,'pages/start/start');boot=launch(A);assert.equal(boot.primary,'继续游戏');boot.start();ui=init(A)
 assert.equal(ui.rows[0].label,'金融市场')
 console.log('PASS engine, ledger, saves, navigation')
 // Stress every persisted collection, including non-ASCII strings.
@@ -132,8 +134,7 @@ assert.equal(pair.pos[0].q+pair.pos[1].q,0)
 for(let i=0;i<59;i++)E.step(pair)
 assert.equal(pair.pos.length,0)
 console.log('PASS paired carry entry and exit')
-let B=app(),fresh=init(B)
-fresh.choose(2);fresh.choose(0)
+let B=app();boot=launch(B);for(let j=0;j<3&&boot.name!=='世界 03';j++)boot.next();assert.equal(boot.name,'世界 03');boot.options();let fresh=init(B);fresh.choose(0)
 assert.equal(fresh.title,'Capital')
 fresh.jump(2);fresh.choose(3);fresh.choose(0);fresh.choose(1)
 assert.equal(fresh.rows.length,6)

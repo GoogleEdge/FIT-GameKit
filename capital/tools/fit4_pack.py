@@ -24,7 +24,6 @@ def build_fit4(app, target):
         res.mkdir()
         src = Path('capital/entry/src/main')
         cfg = json.loads((src / 'config.json').read_bytes())
-        cfg['app']['version']['code'] = 0
         cfg['app']['apiVersion'] = dict(compatible=7, target=7, releaseType='Release')
         mod = cfg['module']
         mod['abilities'] = [dict(name='default', type='page', icon='$media:icon',
