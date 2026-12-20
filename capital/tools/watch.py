@@ -27,7 +27,7 @@ def test(browser,width,height):
     p.wait_for_timeout(1300)
     print(w.evaluate('(el)=>el.shadowRoot.textContent.slice(-330)'))
     snap('boot')
-    expect('v0.3.0')
+    expect('v0.3.1')
     def tap(label):
         w.get_by_text(label,exact=True).first.click(timeout=4000)
         p.wait_for_timeout(250)

@@ -53,6 +53,7 @@ function part(w,n){
 // asynchronous call. The next autosave uses the latest live state when dequeued.
 var writing=false,waiting=null
 function save(id,w,done,automatic,copy){
+ if(!id)return done(false)
  if(writing){
   if(waiting&&!waiting[3])return done(false)
   waiting=[id,w,done,automatic,copy]

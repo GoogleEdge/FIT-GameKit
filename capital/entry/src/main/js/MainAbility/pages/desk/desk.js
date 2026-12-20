@@ -9,6 +9,7 @@ function clear(){
  clearTimeout(priceTimer);clearTimeout(blink);clearTimeout(bounce);slide=-1
 }
 function checkpoint(){
+ if(!z.id)return
  w.stamp=Date.now()-z.backlog*60000
  $app.saves().save(z.id,w,function(ok){if(!ok)w.notice='保存失败'},true)
 }
@@ -121,6 +122,7 @@ export default {
   if(!leaving&&!busy){
    this.shift='0%'
    hidden=Date.now();w.stamp=hidden-z.backlog*60000
+   if(!z.id)return
    var source=w
    $app.saves().save(z.id,w,function(ok){if(!ok)source.notice='保存失败'},true)
   }

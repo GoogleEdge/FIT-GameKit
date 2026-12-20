@@ -38,6 +38,7 @@ function readSlots(ui){
 }
 function save(ui,dest,leave,manual){
  if(!w||locked)return
+ if(!id){ui.saved="临时局 · 不保存";if(leave)return readSlots(ui);return}
  var source=w,expired=false,deadline
  w.stamp=Date.now()-backlog*60000
  w.pref=[theme,dense,reverse,perf,speed,auto,landing,filter,screen]
@@ -64,16 +65,19 @@ function save(ui,dest,leave,manual){
 }
 function load(ui){
  locked=true;ui.hint='正在读取存档'
- vault.load(id,function(x){
- locked=false
- if(!x){msg='读取失败 · 请返回重试';root(ui,'help');return}
+ var settled=false,timeout=setTimeout(function(){complete(null)},12000)
+ function complete(x){
+ if(settled||leaving)return
+ settled=true;clearTimeout(timeout);locked=false
+ if(!x){leaving=true;$app.bridge({last:id,failed:1});router.replace({uri:'pages/start/start'});return}
  ui.saved='已读取';w=x;E.retire(w);lastSave=w.t
  var p=w.pref||[0,0,0,1,1,1,0]
  theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7]||0;screen=p[8]||0
  backlog=w.offline?Math.max(0,Math.floor((Date.now()-w.stamp)/60000)):0
  root(ui,'home')
  if(w.bankrupt)root(ui,'broke');else if(backlog)go(ui,'catchup')
- })
+ }
+ try{vault.load(id,complete)}catch(e){complete(null)}
 }
 function tick(ui,count){
  for(var i=0;i<count&&!w.bankrupt;i++){
@@ -190,6 +194,7 @@ function menu4(ui,title,hint){
  }
  }else if(page==='save'){
  title='存档管理';hint='当前世界 0'+id
+ if(!id){add('退出临时局','不保存','leave');cta=['主页','home'];return [title,'临时局 · 不保存']}
  add('保存并退出','选世界','leave')
  for(i=1;i<=3;i++)if(i!==id)add('复制至 0'+i,'仅空位','copy',i)
  link('重开此世界','reset')
@@ -237,7 +242,7 @@ function resume(ui){
   if(z.launch==='quick')return action(ui,{a:'start'})
   return root(ui,z.launch)
  }
- w=z.w;id=z.id;lastSave=w.t;backlog=z.backlog;fav=z.fav
+ w=z.w;id=z.id;if(!id)ui.saved='临时局 · 不保存';lastSave=w.t;backlog=z.backlog;fav=z.fav
  var p=w.pref
  theme=p[0];dense=p[1];reverse=p[2];perf=p[3];speed=p[4];auto=p[5];landing=p[6];filter=p[7];screen=p[8]
  msg=z.msg||'';page=w.bankrupt?'broke':z.dest||'home'
@@ -407,7 +412,7 @@ export default {
  hiddenAt=0;if(!locked&&!leaving&&(!this.overview||!stamp))draw(this)
  },
  onHide:function(){travel=0;stamp='';clearTimeout(reveal);if(leaving)return;hiddenAt=Date.now();hidden=true;stop();if(w&&!locked)save(this,id,false)},
- onDestroy:function(){clearTimeout(reveal);hidden=true;stop()},
+ onDestroy:function(){leaving=true;clearTimeout(reveal);hidden=true;stop()},
  deal:function(){desk(this,-1)},
  news:function(){if(!locked){stop();if(w.news.length)desk(this,w.news.length-1);else go(this,'news')}},
  hub:function(){if(!locked){stop();go(this,'hub')}},

@@ -161,3 +161,4 @@ for(let seed=1;seed<=50;seed++){
 console.log('PASS 50 seeds, spot buy and partial sale, calendar grouping')
 
 require('./responsive.cjs')
+require('./boot.cjs')
