@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.googleedge.capital",
     "version": {
-      "code": 10009,
-      "name": "0.3.1"
+      "code": 10010,
+      "name": "0.3.2"
     },
     "vendor": "GoogleEdge"
   },

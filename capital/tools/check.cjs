@@ -162,3 +162,5 @@ console.log('PASS 50 seeds, spot buy and partial sale, calendar grouping')
 
 require('./responsive.cjs')
 require('./boot.cjs')
+
+require('./backup.cjs')

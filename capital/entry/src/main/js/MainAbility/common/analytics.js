@@ -155,8 +155,7 @@ function present(items,offset,size,w,E,types,color,page,theme,dense){
   else if(page==='hub')sub=({market:'价格与涨幅',portfolio:'资金与持仓',orders:'查看与撤销',bank:'存款与借款',news:'经济与快讯',settings:'显示与模拟',calendar:'交易时段'})[x.a==='go'?x.n:x.a]||''
   decorate(x,page,theme,E)
   x.sub=sub;x.change=x.change||'';x.tint=x.tint||'#aaaaaa'
-  x.fs=x.label.length>9?16:dense?19:21
-  x.vs=x.value.length>9?16:x.value.length>7?18:dense?19:22
+
  }
  return rows
 }

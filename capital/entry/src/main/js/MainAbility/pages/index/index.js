@@ -50,15 +50,15 @@ function save(ui,dest,leave,manual){
   },20000)
  }
  else if(manual)ui.hint='保存中'
- ui.saved='保存中'
+ if(dest===id)ui.saved='保存中'
  vault.save(dest,w,function(ok){
   if(expired)return
   if(leave){clearTimeout(deadline);locked=false}
   if(source!==w||leaving)return
-  if(!hidden)ui.saved=ok?'已保存':'保存失败'
+  if(!hidden&&dest===id)ui.saved=ok?'已保存':'保存失败'
   if(ok&&leave){stop();w=null;return readSlots(ui)}
   if(!ok||manual){
-   msg=ok?'已保存至 '+dest:'保存失败 · 请重试'
+   msg=ok?'已保存至 '+dest:(dest===4?'备用写入失败':'写入失败 · 可复制至04')
    if(!hidden)draw(ui)
   }
  },!manual,dest!==id)
@@ -193,10 +193,10 @@ function menu4(ui,title,hint){
  for(i=0;i<events.length;i++)add(events[i],'触发','shock',i)
  }
  }else if(page==='save'){
- title='存档管理';hint='当前世界 0'+id
+ title='存档管理';hint='世界 0'+id+' · '+ui.saved
  if(!id){add('退出临时局','不保存','leave');cta=['主页','home'];return [title,'临时局 · 不保存']}
  add('保存并退出','选世界','leave')
- for(i=1;i<=3;i++)if(i!==id)add('复制至 0'+i,'仅空位','copy',i)
+ for(i=1;i<=4;i++)if(i!==id)add('复制至 0'+i,'仅空位','copy',i)
  link('重开此世界','reset')
  }else if(page==='reset'||page==='broke'){
  title=page==='broke'?'破产清算':'重新开始';hint='保存新进度后替换原世界'

@@ -33,11 +33,11 @@
   <div class="card" for="{{(j,item) in rows}}" style="height: {{rh}};" @click="choose(j)">
    <div class="bubble"><image class="symbol" src="{{item.icon}}"></image></div>
    <div class="leading">
-    <text class="label" style="font-size: {{item.fs}}px;">{{item.label}}</text>
+    <text class="label">{{item.label}}</text>
     <text class="minor" if="{{item.sub}}">{{item.sub}}</text>
    </div>
    <div class="trailing">
-    <text class="value" style="font-size: {{item.vs}}px; color: {{item.color}};">{{item.value}}</text>
+    <text class="value" style="color: {{item.color}};">{{item.value}}</text>
     <text class="delta" if="{{item.change}}" style="color: {{item.tint}};">{{item.change}}</text>
    </div>
   </div>

@@ -8,12 +8,12 @@
 .list { width:91%; height:61%; flex-direction:column; }
 .card { width:100%; align-items:center; border-radius:18px; }
 .bubble { width:38px; height:38px; border-radius:19px; background-color:#192020; justify-content:center; align-items:center; }
-.leading { width:45%; margin-left:3%; flex-direction:column; justify-content:center; }
-.trailing { width:39%; flex-direction:column; justify-content:center; }
-.label { width:100%; color:#ffffff; font-weight:bold; }
-.minor { width:100%; color:#a6aeb5; font-size:16px; }
-.value { width:100%; text-align:right; font-weight:bold; }
-.delta { width:100%; text-align:right; font-size:18px; }
+.leading { height:100%; width:45%; margin-left:3%; flex-direction:column; justify-content:center; }
+.trailing { height:100%; width:39%; flex-direction:column; justify-content:center; }
+.label { width:100%; height:55%; font-size:20px; color:#ffffff; font-weight:bold; }
+.minor { width:100%; height:44%; color:#a6aeb5; font-size:16px; }
+.value { width:100%; height:55%; font-size:20px; text-align:right; font-weight:bold; }
+.delta { width:100%; height:44%; text-align:right; font-size:16px; }
 .foot { width:90%; height:16%; justify-content:space-between; align-items:center; }
 .button { width:48%; height:80%; border-radius:32px; }
 .center { width:100%; height:100%; align-items:center; justify-content:center; border-radius:32px; }

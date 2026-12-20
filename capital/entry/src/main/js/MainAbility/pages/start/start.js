@@ -4,16 +4,16 @@ function finish(ui,h){
  clearTimeout(wait);wait=null;slot=h
  ui.tag=h===null?'未能读取':h?'已保存 · '+h.slice(1):'全新世界'
  ui.primary=h===null?'重新读取':h?'继续游戏':'开始游戏'
- ui.secondary=h===null?'临时游玩（不保存）':h?'操作指南':'自定义开局'
+ ui.secondary=h===null?(selected===3?'临时游玩（不保存）':'打开备用世界 04'):h?'操作指南':'自定义开局'
  ui.caption=h?'游戏进度':'初始资金'
  ui.value=h?h.slice(1):'¥10,000'
- ui.sub=h===null?'原存档受保护':h?'读取本地存档':'自由交易 · 标准'
+ ui.sub=h===null?'原存档受保护':selected===3?'独立存档 · 备用世界':h?'读取本地存档':'自由交易 · 标准'
 }
 function read(ui,i,failed){
  clearTimeout(wait)
  var token=++serial
- selected=(i+3)%3
- ui.name='世界 0'+(selected+1)
+ selected=(i+4)%4
+ ui.name=selected===3?'备用世界 04':'世界 0'+(selected+1)
  finish(ui,null)
  if(failed)return
  ui.tag='检查存档';ui.primary='等待结果';slot=undefined
@@ -47,7 +47,7 @@ function animate(ui){
  reveal()
 }
 export default {
- data:{name:'世界 01',tag:'检查存档',primary:'等待结果',secondary:'临时游玩（不保存）',caption:'',value:'',sub:'',active:0,columns:[]},
+ data:{name:'世界 01',tag:'检查存档',primary:'等待结果',secondary:'打开备用世界 04',caption:'',value:'',sub:'',active:0,columns:[]},
  onInit:function(){
   vault=$app.saves();dead=false
   var z=$app.bridge()
@@ -66,6 +66,6 @@ export default {
   if(slot===null)return read(this,selected)
   enter(slot?'load':'quick',selected+1)
  },
- options:function(){if(slot===null||slot===undefined)enter('quick',0);else enter(slot?'help':'new',selected+1)},
+ options:function(){if(slot===null||slot===undefined){if(selected!==3)read(this,3);else enter('quick',0)}else enter(slot?'help':'new',selected+1)},
  guide:function(){enter('help',selected+1)}
 }
