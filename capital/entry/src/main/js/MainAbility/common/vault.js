@@ -21,13 +21,13 @@ function head(id,cb){
    function fallback(){cb(legacy||null,0)}
    try{storage.get({key:'capital'+id,default:'',fail:fallback,success:function(s){
     if(s&&typeof s==='object')s=s.value
-    cb(s&&/^[01]D[0-9]+$/.test(s)?s:legacy,0)
+    cb(typeof s==='string'&&(s.charAt(0)==='0'||s.charAt(0)==='1')&&s.charAt(1)==='D'&&Number(s.slice(2))>0?s:legacy,0)
    }})}catch(e){fallback()}
    return
   }
   readFile(id,b,18,function(s){
    var a
-   if(s)try{a=JSON.parse(s)}catch(e){}
+   if(s){try{a=JSON.parse(s)}catch(e){a=null}}
    if(a&&a.length===20&&a[18]>seq&&a[19]>0){best=b+'D'+a[19];seq=a[18]}
    if(a&&a.length===18)legacy=b+'备份'
    probe(b+1)

@@ -79,3 +79,31 @@ vault.save(3,world,ok=>{failed=!ok});assert(failed)
 file.writeText=write
 assert.equal(read(3).t,8)
 console.log('PASS lost storage index and silent truncation')
+// Simulate process death after a journal commit, without onHide or manual save.
+function cold(){
+ const v=mod('common/vault',{file,storage})
+ const app=mod('app',{market:engine,charts:mod('common/analytics'),storageKit:v})
+ app.bridge({launch:'load',id:1})
+ const ui=mod('pages/index/index',{$app:app,router:{replace(){}}})
+ Object.assign(ui,ui.data);ui.onInit();ui.onShow()
+ assert(ui.overview)
+ return ui
+}
+let quick=open('quick',1)
+drain();quick.deal()
+const desk=mod('pages/desk/desk',{$app:a,router:{replace(){}}})
+Object.assign(desk,desk.data);desk.onInit();desk.details()
+let page=mod('pages/index/index',{$app:a,router:{replace(){}}})
+Object.assign(page,page.data);page.onInit()
+page.jump(1);page.jump(1);page.jump(1)
+assert(page.overview);drain()
+delete keys.capital1
+page=cold();page.assets();page.jump(1)
+assert.match(page.rows[0].label,/EQ10-/)
+const old=read(1),latest='internal://app/c1_'+old.bank+'_18'
+disk[latest]=JSON.stringify(JSON.parse(disk[latest]).slice(0,18))
+delete disk['internal://app/c1_'+(1-old.bank)+'_18']
+delete keys.capital1
+page=cold();page.assets();page.jump(1)
+assert.match(page.rows[0].label,/EQ10-/)
+console.log('PASS order autosave cold restart without onHide, missing index, legacy manifest')
