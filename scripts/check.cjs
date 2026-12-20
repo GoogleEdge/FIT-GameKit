@@ -197,6 +197,7 @@ assert.equal(page.rows[0],'种子 · 1024')
 page.back();page.press('new');page.choose(0);assert(!page.map);page.onHide();assert(!timers.size);page.onShow();flush()
 assert(page.map);page.press('b0');page.press('b2');assert.match(page.hint,/保存中/);vault.save=realSave;finishWrite();assert.equal(page.title,'市政大厅');page.back();flush()
 assert(page.map)
+const mounted=page.tiles;page.press('b0');assert.strictEqual(page.tiles,mounted);assert(page.rise>0);flush();assert.equal(page.rise,0);page.back();assert.strictEqual(page.tiles,mounted)
 page.press('b0');page.press('g2');page.hold('c30');now+=500
 page.back();page.press('g8')
 assert(page.labels.some(l=>l.t==='风机'))
@@ -250,7 +251,17 @@ page.choose(0);page.home();page.press('admin');page.choose(2);assert.equal(page.
 page.choose(0);page.home();page.press('admin');page.press('exit')
 assert(!has('new')&&has('cities'));page.press('cities');assert.equal(page.rows.length,3)
 page.back();page.press('continue');flush();assert(page.map)
+page.start({globalX:220,globalY:120});page.move({globalX:168,globalY:120});assert.notEqual(page.gx,0);page.end({globalX:146,globalY:120});assert(g.coasting());flush();assert(!g.coasting());assert.equal(page.gx,0);assert.equal(page.panY,0)
 page.onHide();page.onDestroy()
 assert(!page.pics.length&&!page.labels.length)
 assert.equal(timers.size,0)
 console.log('PASS pause/resume, 12-day cap, rename, copy, delete, reopen, timer cleanup')
+// A saturated city must yield even when the host clock stays fixed.
+let work=g.scanJob(dense), slices=0
+while(work){work=work();slices++;assert(slices<200)}
+assert(slices>=32)
+let days=0
+work=g.dayJob(dense)
+while(work){work=work();days++;assert(days<300)}
+assert(days>=10)
+console.log('PASS persistent grid, gesture settle, sliced census and growth',slices,days)
