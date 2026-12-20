@@ -13,7 +13,7 @@ function open(launch,id){
  a.bridge({launch,id});uri=''
  const ui=mod('pages/index/index',{$app:a,router:{replace(o){uri=o.uri}}})
  Object.assign(ui,ui.data);ui.onInit();ui.onShow()
- if(launch==='new')ui.choose(0)
+ if(launch==='new')ui.jump(1)
  assert(ui.overview)
  return ui
 }
@@ -49,7 +49,7 @@ assert.equal(drain(),38)
 assert.equal(read(3).t,world.t)
 assert.equal(read(3).rng,world.rng)
 let x=open('quick',2)
-x.hub();x.next();x.choose(4);uri='';x.choose(1)
+x.hub();x.jump(1);uri='';x.choose(0)
 assert.equal(uri,'');drain();assert.equal(uri,'pages/start/start')
 console.log('PASS stalled writes, frozen state, bounded saves, exit barrier')
 for(const perf of [0,1,2]){
@@ -58,13 +58,24 @@ for(const perf of [0,1,2]){
  const expected=JSON.parse(JSON.stringify(w))
  a.bridge({w,id:3,t:w.t,backlog:0,from:'home',dest:'time',offset:0,fav:0})
  const ui=mod('pages/index/index',{$app:a,setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)}})
- Object.assign(ui,ui.data);ui.onInit();ui.onShow();ui.choose(4)
+ Object.assign(ui,ui.data);ui.onInit();ui.onShow();ui.jump(1)
  for(let i=0;i<8;i+=perf?2:1){
   const fn=timers.keys().next().value
   assert(timers.delete(fn));fn()
   engine.step(expected);if(perf)engine.step(expected)
+  if(w.t===8)expected.stamp=w.stamp
   assert.equal(JSON.stringify(w)===JSON.stringify(expected),true)
  }
- ui.clock();assert.equal(timers.size,0);assert.equal(w.t,8)
+ ui.clock();assert.equal(timers.size,0);assert.equal(w.t,8);drain()
 }
 console.log('PASS all performance tiers, 8x chronology and pause')
+
+delete keys.capital3
+assert.equal(read(3).t,8)
+const write=file.writeText
+file.writeText=o=>{disk[o.uri]='truncated';o.success()}
+let failed=false
+vault.save(3,world,ok=>{failed=!ok});assert(failed)
+file.writeText=write
+assert.equal(read(3).t,8)
+console.log('PASS lost storage index and silent truncation')

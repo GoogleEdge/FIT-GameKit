@@ -2,11 +2,11 @@
 .main { width:87%; height:100%; flex-direction:column; }
 .head { width:100%; height:16%; align-items:center; justify-content:space-between; }
 .brand { font-size:30px; color:#ffffff; font-weight:bold; }
-.version { font-size:16px; color:#9b9ea4; }
+.version { font-size:18px; color:#9b9ea4; }
 .hero { width:100%; height:42%; flex-direction:column; }
 .pair { width:100%; height:16%; justify-content:space-between; align-items:center; }
 .caption { color:#bfc1c3; font-size:18px; }
-.state { color:#40efb8; font-size:15px; }
+.state { color:#40efb8; font-size:17px; }
 .value { color:#ffffff; font-weight:bold; font-size:43px; height:33%; }
 .sub { font-size:17px; color:#c4c6ca; height:17%; }
 .chart { width:100%; height:34%; align-items:flex-end; }

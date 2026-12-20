@@ -1,6 +1,6 @@
 <div class="root">
  <div class="main">
-  <div class="head"><text class="brand" @click="guide">Capital</text><text class="version">v0.2.0</text></div>
+  <div class="head"><text class="brand" @click="guide">Capital</text><text class="version">v0.3.0</text></div>
   <div class="hero" @swipe="swipe">
    <div class="pair"><text class="caption">{{caption}}</text><text class="state">{{tag}}</text></div>
    <text class="value">{{value}}</text>

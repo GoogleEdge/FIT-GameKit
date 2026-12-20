@@ -47,13 +47,13 @@ function launch(a){return init(a,'pages/start/start')}
 let A=app(),boot=launch(A)
 boot.next();assert.equal(boot.name,'世界 02');boot.start();let ui=init(A)
 assert(ui.overview);assert.equal(ui.rows.length,0)
-assert(ui.overview);assert.equal(ui.total,'¥10,000');assert(ui.spark.length>0);ui.quotes();ui.choose(2)
+assert(ui.overview);assert.equal(ui.total,'¥10,000');assert(ui.spark.length>0);ui.quotes();ui.choose(0)
 assert.equal(url,'pages/desk/desk')
 let desk=init(A,url);desk.buy();desk.begin({globalX:40});desk.drag({globalX:100});assert.notEqual(desk.qty,'1 股')
 desk.drag({globalX:40});desk.arm({globalX:48});desk.finish({globalX:150});assert.equal(A.bridge().w.pos.length,0)
 desk.arm({globalX:48});desk.finish({globalX:280});desk.finish({globalX:280});assert.equal(A.bridge().w.pos.length,1)
 ui=init(A);assert.match(ui.hint,/成交/)
-ui.assets();ui.choose(0);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.next();ui.choose(4);ui.choose(1);assert.equal(url,'pages/start/start');boot=launch(A);assert.equal(boot.primary,'继续游戏');boot.start();ui=init(A)
+ui.assets();ui.jump(1);assert.match(ui.rows[0].label,/EQ10-/);ui.home();ui.hub();ui.jump(1);ui.choose(0);assert.equal(url,'pages/start/start');boot=launch(A);assert.equal(boot.primary,'继续游戏');boot.start();ui=init(A)
 assert(ui.overview);assert.equal(ui.rows.length,0)
 console.log('PASS engine, ledger, saves, navigation')
 // Stress every persisted collection, including non-ASCII strings.
@@ -64,7 +64,7 @@ for(let i=0;i<64;i++)E.step(w)
 w.a[18].left=200
 for(let i=0;i<16;i++)E.submit(w,E.ticket(w,18))
 for(let i=0;i<12;i++){o=E.ticket(w,18);o.type=1;o.limit=.01;E.submit(w,o)}
-for(let i=0;i<3;i++)w.bots.push(E.bot(w,18,i))
+
 w.fav=Array.from({length:48},(_,i)=>i)
 assert.equal(w.pos.length,16);assert.equal(w.orders.length,12)
 save(w)
@@ -73,15 +73,15 @@ assert.equal(JSON.stringify(restore.pos),JSON.stringify(w.pos))
 for(let i=0;i<120;i++){E.step(w);E.step(restore)}
 assert.equal(E.balance(w),E.balance(restore));assert.equal(w.rng,restore.rng)
 console.log('max shard bytes',Math.max(...Object.values(disk).map(s=>Buffer.byteLength(s))))
-for(let type=0;type<9;type++){
- const b=E.bot(w,w.sel,type),sim=E.replay(w,b),other=E.replay(w,b)
- const h=JSON.parse(JSON.stringify(w.h));h[32][1]*=2
- for(let j=0;j<32;j+=8){E.chunk(sim,w.h,j);E.chunk(other,h,j)}
- assert.deepEqual(sim,other)
-}
 for(let k=1;k<=3;k++){
  let u=E.world(99,0,2,10000,0),z=E.ticket(u,18)
- z.k=k;z.end=3;E.submit(u,z);assert.equal(u.pos.length,1)
+ z.k=k;z.end=3;E.submit(u,z);assert.equal(u.pos.length,0)
+ const price=E.quote(u,z)
+ u.cash[0]-=100;u.cash[3]=100-price;u.bots=[{id:9}]
+ u.pos.push({...z,id:100,b:3,margin:price,price,bot:9})
+ u.orders=[z,{...E.ticket(u,18),bot:9},E.ticket(u,18)]
+ const before=E.balance(u);save(u);u=load();E.retire(u)
+ assert.equal(u.orders.length,1);u.orders=[];assert.equal(u.bots.length,0);assert.equal(E.balance(u),before)
  for(let i=0;i<3;i++)E.step(u)
  assert.equal(u.pos.length,0);assert(Math.abs(E.balance(u)-10000-u.real)<.001)
 }
@@ -89,7 +89,7 @@ let cross=E.world(100,0,2,10000,0)
 o=E.ticket(cross,18);o.short=1;o.l=5;o.q=10
 E.submit(cross,o);cross.a[18].p*=10;E.settle(cross)
 assert.equal(cross.pos.length,0)
-console.log('PASS 1,000 days, full storage, replay prefix, expiry, cross margin')
+console.log('PASS 1,000 days, full storage, legacy migration, expiry, cross margin')
 // A stop crossed on an intermediate auction must still fire after recovery.
 let pathWorld=E.world(521,0,1,10000,0)
 o=E.ticket(pathWorld,18);E.submit(pathWorld,o)
@@ -104,7 +104,7 @@ for(let mode=0;mode<4;mode++)for(let level=0;level<4;level++){
  for(let j=0;j<30;j++)E.step(u)
  assert(Number.isFinite(E.balance(u)))
 }
-ui.home();ui.deal();desk=init(A,url);desk.details();ui=init(A);ui.choose(1)
+ui.home();ui.deal();desk=init(A,url);desk.details();ui=init(A);ui.choose(0)
 for(let i=0;i<18;i++)ui.advance()
 assert(ui.chart&&ui.bars.length===64)
 ui.styleChart();assert.equal(ui.styleName,'K 线')
@@ -125,23 +125,14 @@ const prior=E.balance(split);E.change(split,0,0)
 assert(Math.abs(prior-E.balance(split))<.001)
 E.change(split,0,2);assert.equal(split.pos.length,0)
 console.log('PASS deferred triggers, stop-limit activation and split across contracts')
-let pair=E.world(79,0,1,10000,0)
-pair.c[0].rate=12
-let arb=E.bot(pair,18,7);arb.threshold=0;pair.bots.push(arb)
-for(let i=0;i<8&&!pair.pos.length;i++)E.step(pair)
-assert.equal(pair.pos.length,2)
-assert.equal(pair.pos[0].q+pair.pos[1].q,0)
-for(let i=0;i<59;i++)E.step(pair)
-assert.equal(pair.pos.length,0)
-console.log('PASS paired carry entry and exit')
-let B=app();boot=launch(B);for(let j=0;j<3&&boot.name!=='世界 03';j++)boot.next();assert.equal(boot.name,'世界 03');boot.options();let fresh=init(B);fresh.choose(0)
+let B=app();boot=launch(B);for(let j=0;j<3&&boot.name!=='世界 03';j++)boot.next();assert.equal(boot.name,'世界 03');boot.options();let fresh=init(B);fresh.jump(1)
 assert.equal(fresh.title,'Capital')
-fresh.hub();fresh.jump(2);fresh.choose(3);fresh.choose(0);fresh.choose(1)
-assert.equal(fresh.rows.length,6)
-fresh.up();assert.equal(fresh.title,'功能菜单')
-fresh.home();fresh.deal();desk=init(B,url);desk.sell();assert(!desk.order);desk.details();fresh=init(B);fresh.choose(0);fresh.choose(0)
-fresh.jump(0);assert.match(fresh.title,/EQ10-/)
-console.log('PASS compact navigation, back, preview cancellation')
+fresh.hub();fresh.swipe({direction:"up"});assert.equal(fresh.rows[3].label,"游戏设置")
+fresh.choose(3);assert.equal(fresh.title,'功能菜单')
+fresh.up();assert.equal(fresh.title,'Capital')
+fresh.home();fresh.deal();desk=init(B,url);desk.details();fresh=init(B);fresh.jump(1);fresh.jump(1)
+fresh.jump(0);assert.equal(fresh.title,'委托交易')
+console.log('PASS swipe and tap guard, back, preview cancellation')
 for(let i=0;i<9;i++){
  const a=app(),u=E.world(42,0,1,10000,0)
  u.pref=[0,0,0,1,1,1,0,0,0]

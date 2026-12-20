@@ -6,7 +6,40 @@ function hash(s){
  return h
 }
 function path(id,b,n){return 'internal://app/c'+id+'_'+b+'_'+n}
-function head(id,cb){storage.get({key:'capital'+id,default:'',success:function(s){cb(s||'')},fail:function(){cb(null)}})}
+// Discover committed generations even if the separate storage key disappeared.
+function readFile(id,b,n,cb){
+ function fail(){cb(null)}
+ try{file.readText({uri:path(id,b,n),fail:fail,success:function(r){
+  cb(typeof r==='string'?r:r&&r.text||null)
+ }})}catch(e){fail()}
+}
+function head(id,cb){
+ var best='',seq=0,legacy=''
+ function probe(b){
+  if(b===2){
+   if(best)return cb(best,seq)
+   function fallback(){cb(legacy||null,0)}
+   try{storage.get({key:'capital'+id,default:'',fail:fallback,success:function(s){
+    if(s&&typeof s==='object')s=s.value
+    cb(s&&/^[01]D[0-9]+$/.test(s)?s:legacy,0)
+   }})}catch(e){fallback()}
+   return
+  }
+  readFile(id,b,18,function(s){
+   var a
+   if(s)try{a=JSON.parse(s)}catch(e){}
+   if(a&&a.length===20&&a[18]>seq&&a[19]>0){best=b+'D'+a[19];seq=a[18]}
+   if(a&&a.length===18)legacy=b+'备份'
+   probe(b+1)
+  })
+ }
+ probe(0)
+}
+function bytes(s){
+ var n=0
+ for(var i=0;i<s.length;i++){var k=s.charCodeAt(i);n+=k<128?1:k<2048?2:3}
+ return n
+}
 var keys=['a','h','pos','orders','log','bots','nav']
 function part(w,n){
  if(n<8)return w.a.slice(n*6,n*6+6)
@@ -41,21 +74,27 @@ function save(id,w,done,automatic,copy){
  function next(){
   if(ended)return
   try{
-   if(n===19){
-    storage.set({key:'capital'+id,value:b+'D'+day,fail:bad,success:function(){finish(true)}})
-    return
-   }
-   file.writeText({uri:path(id,b,n),text:data[n],fail:bad,success:function(){n++;next()}})
+   file.writeText({uri:path(id,b,n),text:data[n],fail:bad,success:function(){
+    readFile(id,b,n,function(text){
+     if(ended)return
+     if(text!==data[n])return bad()
+     data[n]=null
+     if(++n<19)return next()
+     // The verified manifest is authoritative. Keep a legacy hint when available.
+     try{storage.set({key:'capital'+id,value:b+'D'+day,fail:function(){},success:function(){}})}catch(e){}
+     finish(true)
+    })
+   }})
   }catch(e){bad()}
  }
  try{
   for(var i=0;i<18;i++){
    var str=JSON.stringify(part(w,i))
-   if(str.length>3900)return bad()
+   if(bytes(str)>4000)return bad()
    data.push(str);check.push(hash(str))
   }
-  data.push(JSON.stringify(check))
-  head(id,function(s){
+  head(id,function(s,seq){
+   check.push(seq+1,day);data.push(JSON.stringify(check))
    if(s===null||copy&&s)return bad()
    b=id===w.slot?1-w.bank:s?1-Number(s.charAt(0)):0
    next()
@@ -74,11 +113,12 @@ function load(id,done){
  var n=18,w={a:[],h:[]},check
  function bad(){w=null;if(first===b)read(1-b);else done(null)}
  function next(){
- file.readText({uri:path(id,b,n),fail:bad,success:function(res){
+ readFile(id,b,n,function(text){
+ if(!text)return bad()
  try{
- if(n!==18&&hash(res.text)!==check[n])return bad()
- var x=JSON.parse(res.text)
- if(n===18){check=x;if(x.length!==18)return bad();n=0}
+ if(n!==18&&hash(text)!==check[n])return bad()
+ var x=JSON.parse(text)
+ if(n===18){check=x;if(x.length!==18&&x.length!==20)return bad();n=0}
  else{
  if(n<12){var arr=n<8?w.a:w.h;for(var j=0;j<x.length;j++)arr.push(x[j])}
  else if(n<17)w[keys[n-10]]=x
@@ -87,7 +127,7 @@ function load(id,done){
  }
  }catch(e){return bad()}
  if(n===18)done(w);else next()
- }})
+ })
  }
  next()
  }

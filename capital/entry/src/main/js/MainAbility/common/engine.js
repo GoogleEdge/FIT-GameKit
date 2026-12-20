@@ -13,7 +13,7 @@ function asset(w,i){
 }
 function world(seed,mode,diff,start,scene){
  var w={v:2,t:0,rng:seed,seed:seed,mode:mode,diff:diff,scene:scene,start:start,seq:seed%89,
- cash:[start*.2,start*.4,start*.2,start*.1,start*.1],debt:0,pledge:0,real:0,fees:0,trades:0,peak:start,dd:0,
+ cash:[start*.3,start*.4,start*.2,0,start*.1],debt:0,pledge:0,real:0,fees:0,trades:0,peak:start,dd:0,
  nav:[start],a:[],c:[],industry:[0,0,0],pos:[],orders:[],bots:[],news:[],log:[],past:[],fav:[],sel:0,h:[],
  vol:[65,100,135,180][diff],fee:[3,8,12,20][diff],crisis:5+diff*5,lev:[2,3,5,8][diff],target:125,
  notice:'',alarm:0,offline:0,won:0,bankrupt:0,uid:0,limit:10,stamp:0,records:[],badge:0}
@@ -128,18 +128,18 @@ function triggered(o,px){
 }
 function record(w,p,x){
  w.real+=x
- for(var j=0;j<w.bots.length;j++)if(w.bots[j].id===p.bot)w.bots[j].gain+=x
 }
 function close(w,p,n,price,fee,why){
  var ratio=n/abs(p.q),x=(price-p.price)*p.q*ratio-fee
  w.cash[p.b]+=p.margin*ratio+x;record(w,p,x)
  p.margin*=1-ratio;p.q+=(p.q>0?-n:n)
  if(!p.q)w.pos.splice(w.pos.indexOf(p),1)
+ if(p.b===3)release(w)
  w.notice=why+' '+name(w,p.i);push(w.log,[w.t,w.notice,r(x)],10)
 }
 function fill(w,o){
  var a=w.a[o.i],p=o.close?find(w,o.close):null
- if(o.close&&!p||o.k&&o.end<=w.t||w.bankrupt)return -1
+ if(o.k&&!o.close||o.close&&!p||o.k&&o.end<=w.t||w.bankrupt)return -1
  if(!open(w,o.i)||!a.left||!triggered(o,quote(w,o)))return 0
  if(p)o.q=min(o.q,abs(p.q))
  var z=risk(w,o),b=account(o),n=z.n
@@ -200,65 +200,16 @@ function change(w,i,n){
  a.p/=2;a.f/=2;a.day/=2;a.e/=2
  for(j=0;j<w.pos.length;j++){p=w.pos[j];if(p.i===i){p.q*=2;p.price/=2;p.strike/=2}}
  for(j=0;j<w.orders.length;j++){p=w.orders[j];if(p.i===i){p.q*=2;p.strike/=2;p.ext/=2;p.limit/=2;p.trigger/=2}}
- for(j=0;j<w.bots.length;j++)if(w.bots[j].i===i)w.bots[j].ref/=factor
  }
  }else{
  a.p=n===2?a.p*1.12:n===3?a.p*.08:n===4?100:n===6?a.p:a.f
  for(j=w.pos.length-1;j>=0;j--){p=w.pos[j];if(p.i===i)close(w,p,abs(p.q),quote(w,p),0,'兑付')}
  for(j=w.orders.length-1;j>=0;j--)if(w.orders[j].i===i)w.orders.splice(j,1)
- for(j=w.bots.length-1;j>=0;j--)if(w.bots[j].i===i)w.bots.splice(j,1)
  w.a[i]=asset(w,i)
  }
  push(w.past,[w.t,i,a.id,n,r(a.p)],8)
  if(w.sel===i)w.h=[]
  if(n>=2){var ix=w.fav.indexOf(i);if(ix>=0)w.fav.splice(ix,1)}
-}
-function bot(w,i,type){return {id:++w.uid,i:i,type:type,ref:w.a[i].p,active:1,last:-28,gain:0,cap:10,threshold:2,op:0,logic:0,act:0,second:0}}
-// Paired carry: reserve both legs before submitting. Both use normal prices and fees.
-function carry(w,b,p){
- var i=b.i,a=w.a[i],j,z
- if(p){
- var legs=0,expiry=0
- for(j=0;j<w.pos.length;j++)if(w.pos[j].bot===b.id){
- legs++;if(w.pos[j].k)expiry=w.pos[j].end
- }
- if(legs<2||expiry-w.t<=1){
- for(j=w.pos.length-1;j>=0;j--){z=w.pos[j];if(z.bot===b.id)submit(w,exit(w,z))}
- }
- return
- }
- if(a.left<2||w.pos.length>14||w.orders.length>=12||b.cap<2||w.mode===1&&(w.trades<4||credit(w)<55||balance(w)<w.start*.9))return
- var spot=ticket(w,i),future=ticket(w,i)
- spot.bot=future.bot=b.id;future.short=1;future.k=1;future.end=w.t+60
- var buy=risk(w,spot),sell=risk(w,future)
- if((sell.price-buy.price-buy.fee-sell.fee)/a.p*100<b.threshold/10||buy.cost+buy.fee>w.cash[1]||sell.cost+sell.fee>w.cash[3])return
- submit(w,future)
- submit(w,spot)
-}
-function run(w,b){
- if(!b.active||!open(w,b.i))return
- var a=w.a[b.i],q=0,p=null,j,t=b.type,v=100*(a.p/b.ref-1),m=a.m*100,f=100*(a.f/a.p-1),x=b.threshold
- for(j=0;j<w.orders.length;j++)if(w.orders[j].bot===b.id)return
- for(j=0;j<w.pos.length;j++)if(w.pos[j].bot===b.id){p=w.pos[j];q+=abs(p.q)}
- if(t===7){carry(w,b,p);return}
- if((t===8&&b.act||t===6)&&!p)for(j=0;j<w.pos.length;j++){
- var holding=w.pos[j]
- if(holding.i===b.i&&!holding.bot&&!holding.k&&holding.q>0){p=holding;break}
- }
- var yes=b.op?m<x:m>x,other=b.second?f<0:f>0
- var action=0
- if(t===0)action=w.t%28<4&&w.t-b.last>=28?1:0
- if(t===1)action=v<=-x?1:v>=x?-1:0
- if(t===2)action=q*a.p<balance(w)*.04?1:q*a.p>balance(w)*.06?-1:0
- if(t===3)action=m>x?1:m<0?-1:0
- if(t===4)action=f>15?1:f<0?-1:0
- if(t===5)action=w.news.length&&w.news[w.news.length-1][0]===w.t?(w.c[b.i%3].shock>0?1:-1):0
- if(t===6)action=w.dd>x?-1:0
- if(t===8&&(b.logic?yes||other:yes&&other))action=b.act?-1:1
- if(action===1&&q<b.cap||action===-1&&p){
- var o=action===1?ticket(w,b.i):exit(w,p);o.bot=b.id
- if(submit(w,o).indexOf('拒单')<0){b.ref=a.p;b.last=w.t}
- }
 }
 function bar(w){
  var a=w.a[w.sel]
@@ -283,7 +234,6 @@ function step(w){
  settle(w)
  for(i=0;i<w.orders.length;)if(fill(w,w.orders[i]))w.orders.splice(i,1);else i++
  bar(w)
- if(!w.bankrupt)for(i=0;i<w.bots.length;i++)run(w,w.bots[i])
  settle(w,true)
  settleRisk(w)
 }
@@ -294,22 +244,22 @@ function settleRisk(w){
  w.badge=w.badge|(w.trades?1:0)|(value>=w.start*1.1?2:0)|(w.t>=360?4:0)
  if(w.mode===2&&!w.won&&value>=w.start*w.target/100&&(w.scene!==5||w.dd<10)&&(w.scene!==2||w.debt<=0)){w.won=1;w.notice='挑战达成';w.alarm=1}
 }
-function replay(w,b){
- var s=world(w.seed,0,w.diff,w.start,0)
- s.fee=w.fee;s.a[b.i].end=0;s.sel=b.i;s.bots=[JSON.parse(JSON.stringify(b))]
- s.bots[0].gain=0;s.bots[0].active=1;s.bots[0].last=-28
- return s
-}
-function chunk(s,h,start){
- var i=s.sel,b=s.bots[0],a=s.a[i]
- for(var j=start;j<min(start+8,h.length);j++){
- var z=h[j];s.t=z[0];a.p=z[1];a.v=z[2];a.f=z[3];a.m=z[4];a.left=z[5];s.c[i%3].shock=z[6];s.c[i%3].rate=z[8];a.e=z[9];a.halt=a.left?0:s.t+1
- if(z[7])s.news=[[s.t,0,0]]
- if(!j)b.ref=a.p
- if(s.t%4===0)s.cash[4]*=1+s.c[0].rate/36500
- settle(s)
- for(var k=0;k<s.orders.length;)if(fill(s,s.orders[k]))s.orders.splice(k,1);else k++
- if(a.left&&!s.bankrupt)run(s,b);settle(s,true);settleRisk(s)
+// Preserve old positions and protective exits. Never open new derivative legs.
+function retire(w){
+ var i,old=w.bots.length
+ w.bots=[]
+ for(i=w.orders.length-1;i>=0;i--){
+  var o=w.orders[i]
+  if((o.k||o.bot)&&!o.close){w.orders.splice(i,1);old++}
+  else o.bot=0
  }
+ for(i=0;i<w.pos.length;i++)w.pos[i].bot=0
+ release(w)
+ if(old)w.notice='旧策略停用 · 保留持仓'
 }
-export default {world:world,step:step,open:open,kind:kind,name:name,event:event,change:change,balance:balance,credit:credit,loan:loan,transfer:transfer,ticket:ticket,exit:exit,submit:submit,quote:quote,risk:risk,pnl:pnl,bot:bot,replay:replay,chunk:chunk,settle:settle,bar:bar}
+function release(w){
+ if(!w.cash[3])return
+ for(var i=0;i<w.pos.length;i++)if(w.pos[i].b===3)return
+ w.cash[0]+=w.cash[3];w.cash[3]=0
+}
+export default {world:world,step:step,open:open,kind:kind,name:name,event:event,change:change,balance:balance,credit:credit,loan:loan,transfer:transfer,ticket:ticket,exit:exit,submit:submit,quote:quote,risk:risk,pnl:pnl,retire:retire,settle:settle,bar:bar}

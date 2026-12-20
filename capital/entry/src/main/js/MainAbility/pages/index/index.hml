@@ -14,7 +14,7 @@
      <image class="stroke" style="height: {{seg.h}};" src="{{seg.src}}"></image>
     </div>
    </div>
-   <div class="activity"><text class="captionText">净值走势</text><text class="captionText">快讯  ›</text></div>
+   <div class="activity"><text class="captionText">{{saved}}</text><text class="captionText">快讯  ›</text></div>
   </div>
   <div class="tiles">
    <div class="tile" @click="quotes"><image class="glyph" src="/common/fin/trend.png"></image><text class="tileName">行情</text></div>
@@ -26,16 +26,19 @@
  <div class="head">
   <div class="badge" @click="up"><image class="symbol" src="{{backIcon}}"></image></div>
   <text class="title" @click="home">{{title}}</text>
-  <text class="clock" @click="clock" style="color: {{accent}};">{{time}}</text>
+  <text class="clock" style="color: {{accent}};">{{mark}}</text>
  </div>
- <text class="strip" @click="info" style="color: {{accent}};">{{hint}}</text>
- <div class="list" if="{{!chart}}">
-  <div class="card" for="{{(j,item) in rows}}" style="height: {{rh}}; background-color: {{item.skin}};" @click="choose(j)">
-   <div class="content">
-    <image if="{{!item.delta}}" class="symbol" src="{{item.icon}}"></image>
-    <text class="label" style="font-size: {{font}}px;">{{item.label}}</text>
-    <text class="delta" if="{{item.delta}}" style="color: {{item.color}};">{{item.delta}}</text>
-    <text class="value" style="font-size: {{font}}px; color: {{item.color}};">{{item.value}}</text>
+ <text class="strip">{{hint}}</text>
+ <div class="list" if="{{!chart}}" @touchstart="begin" @touchmove="drag" @touchend="finish" @touchcancel="cancel">
+  <div class="card" for="{{(j,item) in rows}}" style="height: {{rh}};" @click="choose(j)">
+   <div class="bubble"><image class="symbol" src="{{item.icon}}"></image></div>
+   <div class="leading">
+    <text class="label" style="font-size: {{item.fs}}px;">{{item.label}}</text>
+    <text class="minor" if="{{item.sub}}">{{item.sub}}</text>
+   </div>
+   <div class="trailing">
+    <text class="value" style="font-size: {{item.vs}}px; color: {{item.color}};">{{item.value}}</text>
+    <text class="delta" if="{{item.change}}" style="color: {{item.tint}};">{{item.change}}</text>
    </div>
   </div>
  </div>
@@ -51,7 +54,7 @@
   <div class="foot"><div class="hit" @click="styleChart"><text class="key">{{styleName}}</text></div><div class="hit" @click="period"><text class="key">{{interval}}</text></div><div class="hit" @click="advance"><text class="key">推进</text></div></div>
  </div>
  <div class="foot">
-  <div class="button" for="{{(i,t) in nav}}" @click="jump(i)">
+  <div class="button" style="background-color: {{t.bg}};" for="{{(i,t) in nav}}" @click="jump(i)">
    <div class="center"><text class="key" style="color: {{t.c}};">{{t.t}}</text></div>
   </div>
  </div>

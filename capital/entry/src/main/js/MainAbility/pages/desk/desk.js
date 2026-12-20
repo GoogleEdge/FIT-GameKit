@@ -8,6 +8,10 @@ function px(e){return typeof e.globalX==='number'?e.globalX:e.touches&&e.touches
 function clear(){
  clearTimeout(priceTimer);clearTimeout(blink);clearTimeout(bounce);slide=-1
 }
+function checkpoint(){
+ w.stamp=Date.now()-z.backlog*60000
+ $app.saves().save(z.id,w,function(ok){if(!ok)w.notice='保存失败'},true)
+}
 function leave(dest,msg){
  if(leaving||busy)return
  leaving=true;clear()
@@ -125,13 +129,13 @@ export default {
  onDestroy:function(){clear()},
  back:function(){if(this.order){clearTimeout(bounce);slide=-1;this.order=false;show(this)}else leave(z.from)},
  details:function(){if(!this.order)leave(this.flash?'news':'detail')},
- favorite:function(){var j=w.fav.indexOf(w.sel);if(j<0)w.fav.push(w.sel);else w.fav.splice(j,1);this.star=j<0?'★':'☆'},
+ favorite:function(){var j=w.fav.indexOf(w.sel);if(j<0)w.fav.push(w.sel);else w.fav.splice(j,1);this.star=j<0?'★':'☆';checkpoint()},
  bars1:function(){candles(this,1)},
  bars4:function(){candles(this,4)},
  bars28:function(){candles(this,28)},
  step:function(){
   if(busy||leaving||this.order||this.flash)return
-  E.step(w)
+  E.step(w);if(w.t%4===0||w.alarm)checkpoint()
   if(w.bankrupt)return leave('broke')
   if(w.alarm&&w.pref[5]){
    if(w.news.length&&w.news[w.news.length-1][0]===w.t){z.n=w.news.length-1;return report(this)}
