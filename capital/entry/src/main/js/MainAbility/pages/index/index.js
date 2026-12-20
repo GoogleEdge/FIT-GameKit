@@ -55,7 +55,7 @@ function save(ui,dest,leave,manual){
   if(expired)return
   if(leave){clearTimeout(deadline);locked=false}
   if(source!==w||leaving)return
-  if(!hidden&&dest===id)ui.saved=ok?'已保存':'保存失败'
+  if(!hidden&&dest===id)ui.saved=vault.status(id)||'保存失败'
   if(ok&&leave){stop();w=null;return readSlots(ui)}
   if(!ok||manual){
    msg=ok?'已保存至 '+dest:(dest===4?'备用写入失败':'写入失败 · 可复制至04')
@@ -408,6 +408,7 @@ export default {
  onInit:function(){E=$app.engine();vault=$app.saves();analytics=$app.analytics();leaving=false;resume(this)},
  onShow:function(){
  hidden=false
+ if(id&&w) this.saved=vault.status(id)||this.saved
  if(hiddenAt&&w&&w.offline&&!locked){backlog+=Math.max(0,Math.floor((Date.now()-hiddenAt)/60000));if(backlog&&!w.bankrupt)go(this,'catchup')}
  hiddenAt=0;if(!locked&&!leaving&&(!this.overview||!stamp))draw(this)
  },

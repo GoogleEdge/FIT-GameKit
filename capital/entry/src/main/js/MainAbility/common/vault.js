@@ -39,6 +39,11 @@ function writePart(id,b,n,text,ok,bad,active){
  more()
 }
 function readFile(id,b,n,cb){
+ if(id!==4&&typeof file.access==='function'&&typeof setTimeout==='function'){
+  setTimeout(function(){readNow(id,b,n,cb)},10)
+ }else readNow(id,b,n,cb)
+}
+function readNow(id,b,n,cb){
  if(id===4)return readParts(b,n,cb)
  function fail(){cb(null)}
  var uri=path(id,b,n)
@@ -97,18 +102,26 @@ function part(w,n){
 }
 // A single writer per application. Freeze individual v2 shards before any
 // asynchronous call. The next autosave uses the latest live state when dequeued.
-var writing=false,waiting=null
+var writing=false,waiting=null,statuses=[],expiry=0,expire=null
+function status(id){
+ if(expire&&Date.now()>expiry)expire()
+ return statuses[id]
+}
 function save(id,w,done,automatic,copy){
  if(!id)return done(false)
+ status(id)
  if(writing){
   if(waiting&&!waiting[3])return done(false)
+  statuses[id]="保存中"
   waiting=[id,w,done,automatic,copy]
   return
  }
  writing=true
+ statuses[id]="保存中"
  var data=[],check=[],n=0,b,day=1+Math.floor(w.t/4),ended=false
- var watch=null
+ var watch=null,phase="索引"
  function arm(){
+  expiry=Date.now()+4500;expire=bad
   if(typeof setTimeout==='function'){
    if(watch!==null)clearTimeout(watch)
    watch=setTimeout(bad,4500)
@@ -121,7 +134,8 @@ function save(id,w,done,automatic,copy){
   ended=true
   data=null
   var q=waiting
-  waiting=null;writing=false
+  waiting=null;writing=false;expire=null
+  statuses[id]=ok?"已保存":phase+"失败"
   if(ok&&!copy){w.slot=id;w.bank=b}
   if(q)save(q[0],q[1],q[2],q[3],q[4])
   done(ok)
@@ -130,14 +144,19 @@ function save(id,w,done,automatic,copy){
  function next(){
   if(ended)return
   try{
-   arm()
+   phase="写入"+n;arm()
    writePart(id,b,n,data[n],function(){
     if(ended)return
+    phase="校验"+n;arm()
     readFile(id,b,n,function(text){
      if(ended)return
      if(text!==data[n])return bad()
      data[n]=null
-     if(++n<19)return next()
+     if(++n<19){
+      if(id!==4&&typeof file.access==='function'&&typeof setTimeout==='function')setTimeout(next,10)
+      else next()
+      return
+     }
      // The verified manifest is authoritative. Keep a legacy hint when available.
      if(id!==4)try{storage.set({key:'capital'+id,value:b+'D'+day,fail:function(){},success:function(){}})}catch(e){}
      finish(true)
@@ -194,4 +213,4 @@ function load(id,done){
  read(first)
  })
 }
-export default {save:save,load:load,head:head,migrate:migrate}
+export default {status:status,save:save,load:load,head:head,migrate:migrate}

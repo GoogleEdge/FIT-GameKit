@@ -22,3 +22,17 @@ fail=true;e.step(w);save(false);assert.equal(load().t,64)
 fail=false;save(true);assert.equal(load().t,65)
 assert.equal(timers.size,0)
 console.log('PASS file stall, bounded fallback, UTF8, cold restore, failed commit',writes)
+let callback
+env.file={readText(o){o.fail()},writeText(o){callback=o.success}}
+const h=mod('common/vault')
+result=null
+h.save(1,w,ok=>result=ok)
+assert.equal(h.status(1),'保存中')
+for(const fn of [...timers.values()])fn()
+assert.equal(result,false)
+assert.equal(h.status(1),'写入0失败')
+callback()
+assert.equal(h.status(1),'写入0失败')
+h.save(4,w,ok=>assert(ok))
+assert.equal(h.status(4),'已保存')
+console.log('PASS stuck write timeout, ignored late completion and backup retry')

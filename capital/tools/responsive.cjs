@@ -107,3 +107,7 @@ delete keys.capital1
 page=cold();page.assets();page.jump(1)
 assert.match(page.rows[0].label,/EQ10-/)
 console.log('PASS order autosave cold restart without onHide, missing index, legacy manifest')
+let dark=open('quick',2)
+dark.onHide();drain();dark.onShow()
+assert.equal(dark.saved,'已保存')
+console.log('PASS save finished while hidden')
